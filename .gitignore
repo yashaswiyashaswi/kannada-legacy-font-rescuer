@@ -221,3 +221,57 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ==============================================================================
+# Project-specific exclusions — Kannada Legacy-Font Rescuer
+# ==============================================================================
+
+# Local environment overrides and secrets (keep .env.example tracked)
+.env.*
+!.env.example
+secrets/
+
+# Runtime storage (uploads, recovered PDFs, intermediates, vector stores)
+storage/*
+!storage/.gitkeep
+
+# Private, restricted, downloaded, and large datasets
+# Note: data/samples/, data/ground_truth/, and data/manifests/ remain trackable
+# for manifests, documentation, verified ground truth, and small redistributable fixtures.
+data/private/
+data/restricted/
+data/downloaded/
+data/large/
+data/raw/
+data/tmp/
+
+# Generated benchmark outputs and transient reports
+benchmarks/outputs/
+benchmarks/results/
+benchmarks/reports/
+benchmarks/tmp/
+
+# Local AI model weights, embedding caches, and vector indexes
+models/
+weights/
+checkpoints/
+.huggingface/
+.cache/
+vector_indexes/
+faiss_index/
+chroma_db/
+
+# Frontend (Node.js / React) dependencies and build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/coverage/
+frontend/.eslintcache
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
