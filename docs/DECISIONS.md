@@ -19,8 +19,8 @@ This log records initial architectural decisions, environmental constraints, rep
 ## Decision 3 — Dual-Tool Conversion Strategy (Kannadi Primary + ASCII2Unicode Baseline)
 
 - **Decision:** Propose **Kannadi** as the primary legacy-font converter and **ASCII2Unicode** as an independent baseline for candidate comparison and verification, without writing custom guessed mapping tables. Converter-specific supported encodings must be verified directly before implementation.
-- **Rationale:** Using an independent baseline guards against silent mapping regressions or unsupported encoding blind spots, while prohibiting unverified manual mapping tables protects linguistic accuracy.
-- **Status:** Proposed; external package APIs, supported encodings, licenses, and Windows/Python compatibility remain unverified until the external converter capability audit.
+- **Rationale:** Comparing candidates may expose mapping disagreements, while prohibiting unverified manual mapping tables protects linguistic accuracy. Agreement between Kannadi and Open Kannada's reference reader is not independent evidence because their mapping data are related.
+- **Status:** Proposed; source-level capabilities and licenses were audited. Kannadi v0.2.0 passed archive integrity verification but its executable was blocked locally by Windows Application Control. ASCII2Unicode runtime feasibility remains for CE-02B.
 
 ## Decision 4 — Font Names Treated as Non-Authoritative Hints
 
@@ -64,12 +64,24 @@ This log records initial architectural decisions, environmental constraints, rep
 - **Rationale:** Establishes a reproducible, policy-compliant Python environment across sessions while keeping initialization dependency-free.
 - **Status:** Verified and documented in [AGENTS.md](../AGENTS.md).
 
+## Decision 9 — Pure-Python Fallback After Blocked Native CLI
+
+- **Decision:** The pure-Python Open Kannada Legacy Encodings reference reader is the proposed fallback for the blocked Kannadi CLI v0.2.0 executable. It must remain a distinct backend with separate provenance rather than being labeled as a Kannadi CLI conversion.
+- **Rationale:** The official Kannadi Windows executable passed archive integrity verification but was unsigned and blocked by Windows Application Control before execution. The pinned legacy-encodings repository provides standard-library-only Python source and JSON tables and requires no Rust or native extensions.
+- **Status:** Feasibility validated against pinned source at `bcbf7d9c74b900498c5856691a61f32feaf23b71`; 11 exact output comparisons (8 conversion outputs and 3 preservation cases), 2 diagnostic checks, and 5 detection spot checks passed under Python 3.13.5. These are regression checks, not accuracy estimates. No production adapter exists. Keep this backend's provenance separate from Kannadi CLI; the mapping data are related and not an independent baseline.
+
+## Decision 10 — Separate Backend Provenance and Independent Evaluation
+
+- **Decision:** Treat Kannadi CLI and the Open Kannada Python reference as distinct backends with explicit provenance. Do not count their agreement as independent verification. `clean` means only that the reference reader reported no unknown glyphs or malformed ranges; it does not establish linguistically correct Kannada.
+- **Rationale:** The Python reference uses related mapping data and algorithmic assumptions. Conformance outputs sourced from Kannadi are useful for regression, but independent accuracy claims require human-verified Unicode ground truth from document-disjoint evaluation data.
+- **Status:** Adopted for feasibility reporting and future evaluation. Production adapters and an evaluation dataset remain unimplemented.
+
 ---
 
 ## Unresolved Questions (Requiring Team Agreement / Investigation)
 
 1. **Contract Sign-Off:** Do all module owners agree on the preliminary fields, precedence rules, and span-assembly ownership for `PageInspectionResult`, `PageClassificationResult`, `ConversionRequest`/`ConversionResult`, `ValidationResult`, `OcrResult`, and `DocumentRecoveryResult`?
-2. **Kannadi & ASCII2Unicode Capability Audit:** How are Kannadi and ASCII2Unicode packaged and invoked on Windows under Python 3.13.5 (pure Python, subprocess, or native bindings—noting Rust/Cargo is unrecognized), what are their exact licenses, and which encodings (Nudi, Baraha, ShreeLipi, Akruti, etc.) does each converter actually support?
+2. **Converter Runtime Path:** What authorized compatible environment can verify actual Kannadi integration? The local v0.2.0 executable is blocked; do not retry or bypass Windows Application Control. The separately attributed Python reference is feasible but shares related mappings.
 3. **Validation Coupling:** Should the Conversion Engine invoke the Validation Engine directly via an injected validator interface/callback, or should candidate scoring live inside the Conversion Engine using shared validation helpers?
 4. **OCR & VLM Stack Selection:** Beyond Tesseract Kannada, which open-source OCR engines and vision-language models satisfy local/offline or budget constraints?
 5. **Database & Vector Store Selection:** Will Phase 11/14 use SQLite/PostgreSQL and FAISS/Chroma/Qdrant?

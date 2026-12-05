@@ -1,10 +1,10 @@
 # Development Task Tracker
 
-Last updated: Phase 0 documentation audit on `develop`.
+Last updated: CE-02A.2 feasibility audit and reproducibility completed on `feature/conversion-engine`.
 
 ---
 
-## Phase 0 Breakdown (Project Initialization — In Progress)
+## Phase 0 Breakdown (Project Initialization — Completed)
 
 | Item | Status | Notes |
 | :--- | :--- | :--- |
@@ -13,10 +13,34 @@ Last updated: Phase 0 documentation audit on `develop`.
 | `develop` branch setup | Completed | Created locally and pushed to `origin/develop` |
 | Project scaffolding (`backend/`, `docs/`, `data/`, `.env.example`, `AGENTS.md`) | Completed | Minimal package markers and `.gitkeep` files only; no app logic |
 | Python virtual environment (`.venv/`) | Completed & Verified | `py -3.13 -m venv .venv`; Python `3.13.5`, `pip 25.1.1`; ignored by `.gitignore`; no packages installed |
-| Documentation audit and corrections | In Progress | UTF-8 check, routing, aligned contracts, scoring terminology, links |
-| Shared foundation commit and push | Pending | Awaiting final developer review and explicit approval |
-| External converter capability audit (Kannadi & ASCII2Unicode) | Pending | Deferred until after Phase 0 foundation commit |
-| Conversion Engine feature branch (`feature/conversion-engine`) | Pending | To be branched off `develop` after Phase 0 completion |
+| Documentation audit and corrections | Completed | Routing, contracts, scoring terminology, and links synchronized |
+| Shared foundation commit and push | Completed | Foundation commit `3c450d4f8ad3104be4cd7b1f370061b72a135399` pushed to `develop` |
+| External converter capability audit (Kannadi & ASCII2Unicode) | Completed | CE-01 source-research findings approved; recorded in `docs/CONVERTER_RESEARCH.md` |
+| Conversion Engine feature branch (`feature/conversion-engine`) | Completed | Created from the shared `develop` baseline; current working branch |
+| Team contract approval | Unverified | Preliminary contracts remain pending team sign-off |
+| Collaborator invitation acceptance | Unverified | No acceptance verification is recorded |
+| CE-02A Kannadi CLI feasibility testing | Completed — blocked | Official v0.2.0 archive SHA-256 verified; executable NotSigned and blocked by Windows Application Control; no conversion or Python subprocess tests performed |
+| CE-02A.1 Pure-Python legacy conversion fallback feasibility | Completed | Pinned source verified; 11 exact result comparisons comprise 8 conversion outputs and 3 preservation cases; 2 diagnostics and 5 detection spot checks passed; no production adapter implemented |
+| CE-02A.2 Feasibility audit, corrections and reproducibility | Completed | Evidence audited; portable smoke harness verified; text-free summary and evaluation protocol added; no production implementation |
+
+## Conversion Engine Task Sequence
+
+| Task | Scope | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| CE-01 | Converter capability research | Completed | Source-level research recorded in `docs/CONVERTER_RESEARCH.md` |
+| CE-02A | Kannadi CLI feasibility | Investigated — blocked locally | v0.2.0 archive integrity passed; unsigned executable blocked by Windows Application Control; no CLI conversion test |
+| CE-02A.1 | Pure-Python fallback feasibility | Completed | Pinned Open Kannada reference ran locally; separate backend provenance; no adapter |
+| CE-02A.2 | Corrections and reproducibility | Completed | Corrective checkpoint complete; not production implementation |
+| CE-02B | ASCII2Unicode feasibility | Not Started | GPL-3.0 source; runtime/license deployment decision still required |
+| CE-02C | Verified test fixtures | Not Started | Establish fixture provenance and human-verified Unicode ground truth |
+| CE-03 | Converter interface and primary adapter | Not Started | Actual Kannadi integration remains outstanding for an authorized compatible environment |
+| CE-04 | ASCII2Unicode adapter | Not Started | Only after CE-02B and licensing decision |
+| CE-05 | Encoding registry and detection | Not Started | Separate evidence-backed layouts from font hints |
+| CE-06 | Candidate generation | Not Started | Use only verified backend capabilities |
+| CE-07 | Candidate scoring and selection | Not Started | Heuristic scores are not calibrated accuracy probabilities |
+| CE-08 | Unified Conversion Engine | Not Started | Preserve provenance, diagnostics, raw text, and ordered span contracts |
+| CE-09 | Testing and benchmarking | Not Started | Follow `docs/EVALUATION_PROTOCOL.md`; require independent human-verified ground truth for accuracy |
+| CE-10 | Team integration | Not Started | Contract approval and collaborator participation remain unverified |
 
 ---
 
@@ -24,7 +48,7 @@ Last updated: Phase 0 documentation audit on `develop`.
 
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| Phase 0 | Repository initialization, folder skeleton, `AGENTS.md`, core docs, `.env.example`, `.gitignore`, `.venv` verification | Current Developer | **In Progress** (TASK 001) | Documentation audit in progress; shared commit/push pending |
+| Phase 0 | Repository initialization, folder skeleton, `AGENTS.md`, core docs, `.env.example`, `.gitignore`, `.venv` verification | Current Developer | **Completed** | Foundation committed and pushed; shared integration branch remains `develop` |
 | Phase 1 | Dataset collection, manifests, ground truth & redistributable fixtures | Team | Not Started | Follow dataset version-control policy |
 | Phase 2 | PDF Inspection Engine (`backend/app/inspection/`) | Teammate (TBD) | Not Started | Proposed: PyMuPDF |
 | Phase 3 | Baseline benchmarking framework (`benchmarks/`) | Team | Not Started | Define metrics & baseline runs |
@@ -34,7 +58,7 @@ Last updated: Phase 0 documentation audit on `develop`.
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | Not Started | Pending capability audit & `feature/conversion-engine` branch |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | Not Started | CE-01 complete; CE-02A blocked locally; CE-02A.1 and CE-02A.2 complete; CE-02B awaits review; no production converter implementation started |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 

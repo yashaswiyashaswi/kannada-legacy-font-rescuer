@@ -6,8 +6,8 @@
 
 ## Milestone 1 — Foundation
 
-- **Phase 0: Project Initialization** *(Current Phase)*
-  - Initialize shared directory structure, package markers, `.gitignore` exclusions, `.env.example`, `AGENTS.md`, and core architecture/planning documentation on `develop`.
+- **Phase 0: Project Initialization** *(Completed)*
+  - Initialize shared directory structure, package markers, `.gitignore` exclusions, `.env.example`, `AGENTS.md`, and core architecture/planning documentation on `develop`. **Completed.**
 - **Phase 1: Dataset Collection**
   - Gather representative legacy-encoded, corrupted Unicode, clean Unicode, scanned, and mixed Kannada PDFs.
   - Create dataset manifests (`data/manifests/`), verified ground-truth text (`data/ground_truth/`), and small legally redistributable fixtures (`data/samples/`), keeping restricted/private/large corpora in ignored directories.
@@ -23,9 +23,9 @@
 - **Phase 4: Page Classification**
   - Implement page classification engine to categorize pages into `clean_unicode`, `legacy_encoded`, `corrupted_unicode`, `scanned`, `mixed`, and `uncertain`.
 - **Phase 5: Legacy Conversion** *(Current Developer Assignment)*
-  - Integrate Kannadi (primary) and ASCII2Unicode (baseline) in Python.
-  - Support candidate generation across Nudi, Baraha, ShreeLipi (and evaluate additional encodings such as Akruti).
-  - Evaluate, rank, and select best candidates; flag uncertain or failed spans/pages for OCR or manual review.
+  - Planned integration: Kannadi primary backend, with separately attributed Open Kannada Python reference feasibility and optional ASCII2Unicode baseline.
+  - Actual Kannadi CLI integration remains outstanding; v0.2.0 passed archive integrity verification but is blocked locally by Windows Application Control. No production adapter exists.
+  - Support candidate generation only across verified encodings; preserve provenance and diagnostics and flag uncertain or failed spans/pages for OCR or manual review.
 - **Phase 6: Kannada Validation**
   - Implement Kannada structural validation engine (Unicode range checks, grapheme/syllable structure, invalid virama/vowel-sign sequence detection).
 - **Phase 7: OCR Fallback**
@@ -70,3 +70,26 @@
   - Expand end-to-end integration tests, regression suites, and full-pipeline recovery benchmarks.
 - **Phase 17: Deployment and Documentation**
   - Finalize deployment packaging, user guides, licensing audit, and operational documentation.
+
+---
+
+## Conversion Engine Task Sequence
+
+This CE sequence is finer-grained than the project milestones above; completing a feasibility task does not mean the production Phase 5 engine is implemented.
+
+| Task | Scope | Status |
+| :--- | :--- | :--- |
+| CE-01 | Converter capability research | Completed |
+| CE-02A | Kannadi CLI feasibility | Investigated; blocked locally by Windows Application Control |
+| CE-02A.1 | Pure-Python reference feasibility | Completed; no production adapter |
+| CE-02A.2 | Feasibility corrections and reproducibility | Completed; awaiting review |
+| CE-02B | ASCII2Unicode feasibility | Not started |
+| CE-02C | Verified test fixtures | Not started; requires rights review and human-verified ground truth |
+| CE-03 | Converter interface and primary adapter | Not started; actual Kannadi integration requires an authorized compatible environment |
+| CE-04 | ASCII2Unicode adapter | Not started; subject to CE-02B and GPL-3.0 review |
+| CE-05 | Encoding registry and detection | Not started |
+| CE-06 | Candidate generation | Not started |
+| CE-07 | Candidate scoring and selection | Not started; no score may be presented as calibrated accuracy without evaluation |
+| CE-08 | Unified Conversion Engine | Not started |
+| CE-09 | Testing and benchmarking | Not started; follow `EVALUATION_PROTOCOL.md` |
+| CE-10 | Team integration | Not started; contract approval and collaborator acceptance remain unverified |

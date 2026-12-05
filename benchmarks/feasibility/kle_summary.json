@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "converter_identity": "Open Kannada Legacy Encodings Python reference reader",
+  "upstream_repository": "https://github.com/openkannada/legacy-encodings",
+  "pinned_revision": "bcbf7d9c74b900498c5856691a61f32feaf23b71",
+  "python_version": "3.13.5",
+  "execution_timestamp_utc": "2026-12-05T12:56:45.127277+00:00",
+  "source_integrity": {
+    "manifest_sha256": "40ac42d1c28dd0ef5da950c4e995e2abfd6d725abe43ad9c2696280b0a170b43",
+    "file_records": 23,
+    "actual_sizes_sha256_and_git_blob_ids_verified": 23,
+    "all_source_urls_pin_revision": true,
+    "result": "pass"
+  },
+  "tests": {
+    "exact_output_comparisons": 11,
+    "exact_output_matches": 11,
+    "conversion_cases": 8,
+    "conversion_output_exact_matches": 8,
+    "preservation_cases": 3,
+    "diagnostic_assertions": 2,
+    "diagnostic_assertions_passed": 2,
+    "layout_detection_spot_checks": 5,
+    "layout_detection_matches": 5,
+    "font_info_checks": 9,
+    "font_info_matches": 9,
+    "assertion_checks_passed": 9,
+    "assertion_checks_total": 9,
+    "baraha_alias_resolution": "pass",
+    "historical_results_required": false,
+    "comparison_with_retained_results": "optional comparison run: all recorded fields matched"
+  },
+  "fixture_provenance_summary": {
+    "tests_1_to_3": "Project-retained CE-02A.1 fixtures; outcomes are also source-documented in Kannadi Rust tests",
+    "test_4": "User-provided mixed example; strict CP1252 legacy codes and direct Unicode code points are assembled before read(), not production span handling",
+    "test_5": "Upstream shree-lipi-001 fixture marked written for Kannadi",
+    "test_6": "Upstream kan-eng-001 fixture marked read; government-derived text remains external",
+    "tests_7_to_8": "Kannadi-derived upstream edge-case expectations",
+    "test_9": "Independently authored empty, whitespace, and Unicode preservation cases"
+  },
+  "known_limitations": [
+    "Smoke and conformance checks are regression evidence, not a general accuracy measurement.",
+    "Five detection spot checks do not establish general encoding-identification accuracy.",
+    "Kannadi and the Python reference share related mapping data; agreement is not independent confirmation.",
+    "Upstream-generated expected outputs, including diagnostic expectations, are not independent human-verified ground truth.",
+    "A clean diagnostic result does not guarantee linguistically correct Kannada.",
+    "Mixed Unicode and legacy codes were composed by the test harness before read(); this is not production span-processing support.",
+    "No production adapter exists. Kannadi v0.2.0 archive integrity passed, but its executable was blocked by Windows Application Control."
+  ],
+  "reproduction_command": "$env:KLE_ROOT = 'D:\\path\\to\\legacy-encodings-bcbf7d9'; .\\.venv\\Scripts\\python.exe scripts\\verify_kle_feasibility.py --output (Join-Path $env:KLE_ROOT 'smoke-results-reproduced.json')",
+  "raw_manifest_and_detailed_results_in_repository": false
+}
