@@ -1,0 +1,97 @@
+# Development Task Tracker
+
+Last updated: CE-02B.3 ASCII2Unicode reproducibility checkpoint completed on `feature/conversion-engine`; awaiting review.
+
+---
+
+## Phase 0 Breakdown (Project Initialization — Completed)
+
+| Item | Status | Notes |
+| :--- | :--- | :--- |
+| Repository creation (`kannada-legacy-font-rescuer`) | Completed | Initialized with `README.md`, `.gitignore`, and `main` branch |
+| Collaborator invitations | Sent | Acceptance not yet verified |
+| `develop` branch setup | Completed | Created locally and pushed to `origin/develop` |
+| Project scaffolding (`backend/`, `docs/`, `data/`, `.env.example`, `AGENTS.md`) | Completed | Minimal package markers and `.gitkeep` files only; no app logic |
+| Python virtual environment (`.venv/`) | Completed & Verified | `py -3.13 -m venv .venv`; Python `3.13.5`, `pip 25.1.1`; ignored by `.gitignore`; no packages installed |
+| Documentation audit and corrections | Completed | Routing, contracts, scoring terminology, and links synchronized |
+| Shared foundation commit and push | Completed | Foundation commit `3c450d4f8ad3104be4cd7b1f370061b72a135399` pushed to `develop` |
+| External converter capability audit (Kannadi & ASCII2Unicode) | Completed | CE-01 source-research findings approved; recorded in `docs/CONVERTER_RESEARCH.md` |
+| Conversion Engine feature branch (`feature/conversion-engine`) | Completed | Created from the shared `develop` baseline; current working branch |
+| Team contract approval | Unverified | Preliminary contracts remain pending team sign-off |
+| Collaborator invitation acceptance | Unverified | No acceptance verification is recorded |
+| CE-02A Kannadi CLI feasibility testing | Completed — blocked | Official v0.2.0 archive SHA-256 verified; executable NotSigned and blocked by Windows Application Control; no conversion or Python subprocess tests performed |
+| CE-02A.1 Pure-Python legacy conversion fallback feasibility | Completed | Pinned source verified; 11 exact result comparisons comprise 8 conversion outputs and 3 preservation cases; 2 diagnostics and 5 detection spot checks passed; no production adapter implemented |
+| CE-02A.2 Feasibility audit, corrections and reproducibility | Completed | Evidence audited; portable smoke harness verified; text-free summary and evaluation protocol added; no production implementation |
+
+## Conversion Engine Task Sequence
+
+| Task | Scope | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| CE-01 | Converter capability research | Completed | Source-level research recorded in `docs/CONVERTER_RESEARCH.md` |
+| CE-02A | Kannadi CLI feasibility | Investigated — blocked locally | v0.2.0 archive integrity passed; unsigned executable blocked by Windows Application Control; no CLI conversion test |
+| CE-02A.1 | Pure-Python fallback feasibility | Completed | Pinned Open Kannada reference ran locally; separate backend provenance; no adapter |
+| CE-02A.2 | Corrections and reproducibility | Completed | Corrective checkpoint complete; not production implementation |
+| CE-02B.1 | ASCII2Unicode runtime preparation | Completed | Pinned source contract reviewed; no runtime execution in preparation |
+| CE-02B.2A | Pinned source acquisition | Completed | Three files verified and retained outside the repository |
+| CE-02B.2B | Runtime feasibility | Completed | Selected supported, exploratory, and wrapper tests ran; no accuracy claim or verified Baraha-origin fixture |
+| CE-02B.3 | Audit and reproducibility checkpoint | Completed; awaiting review | Portable harness and aggregate summary added; no production adapter |
+| CE-02B | ASCII2Unicode feasibility | Technically Complete | GPL-3.0-or-later deployment review remains open; Windows support is not generally established |
+| CE-02C | Verified test fixtures | Not Started | Establish fixture provenance and human-verified Unicode ground truth |
+| CE-03 | Converter interface and primary adapter | Not Started | Actual Kannadi integration remains outstanding for an authorized compatible environment |
+| CE-04 | ASCII2Unicode adapter | Not Started | Only after CE-02B and licensing decision |
+| CE-05 | Encoding registry and detection | Not Started | Separate evidence-backed layouts from font hints |
+| CE-06 | Candidate generation | Not Started | Use only verified backend capabilities |
+| CE-07 | Candidate scoring and selection | Not Started | Heuristic scores are not calibrated accuracy probabilities |
+| CE-08 | Unified Conversion Engine | Not Started | Preserve provenance, diagnostics, raw text, and ordered span contracts |
+| CE-09 | Testing and benchmarking | Not Started | Follow `docs/EVALUATION_PROTOCOL.md`; require independent human-verified ground truth for accuracy |
+| CE-10 | Team integration | Not Started | Contract approval and collaborator participation remain unverified |
+
+---
+
+## Milestone 1 — Foundation
+
+| Phase | Task | Owner | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 0 | Repository initialization, folder skeleton, `AGENTS.md`, core docs, `.env.example`, `.gitignore`, `.venv` verification | Current Developer | **Completed** | Foundation committed and pushed; shared integration branch remains `develop` |
+| Phase 1 | Dataset collection, manifests, ground truth & redistributable fixtures | Team | Not Started | Follow dataset version-control policy |
+| Phase 2 | PDF Inspection Engine (`backend/app/inspection/`) | Teammate (TBD) | Not Started | Proposed: PyMuPDF |
+| Phase 3 | Baseline benchmarking framework (`benchmarks/`) | Team | Not Started | Define metrics & baseline runs |
+
+## Milestone 2 — Core Recovery
+
+| Phase | Task | Owner | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-02A blocked locally; CE-02A.1, CE-02A.2, and CE-02B feasibility complete; CE-02C not started; no production converter implementation started |
+| Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
+| Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
+
+## Milestone 3 — Reliability
+
+| Phase | Task | Owner | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 8 | Vision-Language Verification (`backend/app/verification/`) | Teammate (TBD) | Not Started | Image vs. recovered text discrepancy check |
+| Phase 9 | Confidence Scoring & Recovery Orchestration (`backend/app/services/`) | Teammate (TBD) | Not Started | Final routing, page assembly & calibrated scoring |
+| Phase 10 | Searchable PDF Reconstruction (`backend/app/reconstruction/`) | Teammate (TBD) | Not Started | Accessible Unicode PDF generation |
+
+## Milestone 4 — Application
+
+| Phase | Task | Owner | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 11 | Database & Storage layer (`backend/app/services/`, `storage/`) | Teammate (TBD) | Not Started | Metadata, artifacts, index references |
+| Phase 12 | FastAPI Backend (`backend/app/api/`) | Teammate (TBD) | Not Started | REST API & background job orchestration |
+| Phase 13 | React Frontend (`frontend/`) | Teammate (TBD) | Not Started | Upload, progress, diff viewer, chat |
+
+## Milestone 5 — AI Intelligence
+
+| Phase | Task | Owner | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 14 | Page-Aware RAG Pipeline (`backend/app/rag/`) | Teammate (TBD) | Not Started | Chunking, embeddings, vector index |
+| Phase 15 | Kannada Document Assistant (`backend/app/rag/`, `backend/app/api/`) | Teammate (TBD) | Not Started | Grounded Q&A with page citations |
+
+## Milestone 6 — Product Completion
+
+| Phase | Task | Owner | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 16 | End-to-End Testing & Benchmarking (`backend/tests/`, `benchmarks/`) | Team | Not Started | Regression & accuracy evaluation |
+| Phase 17 | Deployment, Licensing Audit & Final Docs | Team | Not Started | Production packaging & user documentation |
