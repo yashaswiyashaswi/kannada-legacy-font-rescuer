@@ -23,8 +23,8 @@
 - **Phase 4: Page Classification**
   - Implement page classification engine to categorize pages into `clean_unicode`, `legacy_encoded`, `corrupted_unicode`, `scanned`, `mixed`, and `uncertain`.
 - **Phase 5: Legacy Conversion** *(Current Developer Assignment)*
-  - Planned integration: Kannadi primary backend, with separately attributed Open Kannada Python reference feasibility and an optional experimental ASCII2Unicode baseline.
-  - Actual Kannadi CLI integration remains outstanding; v0.2.0 passed archive integrity verification but is blocked locally by Windows Application Control. No production adapter exists.
+  - CE-03.1 design, CE-03.2 implementation, and CE-03.3A audit are complete. CE-03.3B final verification passed: 73 deterministic tests (68 passed, 5 integration tests skipped) and 73 integration-enabled tests passed. This is separate from Kannadi CLI integration and does not establish independent accuracy.
+  - Actual Kannadi CLI integration remains outstanding; v0.2.0 passed archive integrity verification but is blocked locally by Windows Application Control. ASCII2Unicode remains an optional experimental baseline.
   - ASCII2Unicode passed selected runtime smoke checks only; it is not an accuracy measure or independent oracle, and GPL-3.0-or-later deployment review remains open.
   - Support candidate generation only across verified encodings; preserve provenance and diagnostics and flag uncertain or failed spans/pages for OCR or manual review.
 - **Phase 6: Kannada Validation**
@@ -92,8 +92,12 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-02C.1 | Fixture schema, development cases, validator and review worksheet | Approved for 16 project-authored development fixtures; no fixture verified |
 | CE-02C.2 | Independent ground-truth collection, human verification and rights review | Outstanding; separate evaluation-readiness task |
 | CE-02C | Development-fixture checkpoint | Approved: 16 runnable project-authored fixtures; 1 upstream regression approval-gated; 5 external KLE pointers; 0 human-verified and 0 accuracy-eligible; independent ground-truth collection outstanding |
-| CE-03 | Converter interface and primary adapter | Next task; not started; Kannadi CLI remains blocked locally and requires an authorized compatible environment |
-| CE-04 | ASCII2Unicode adapter | Not started; subject to CE-02B and GPL-3.0 review |
+| CE-03 | Converter interface and primary adapter | Completed through CE-03.3B; CE-04 is next |
+| CE-03.1 | Read-only converter interface and KLE adapter design | Completed and approved with corrections |
+| CE-03.2 | Common adapter schemas, Protocol, KLE integrity verifier/adapter, tests, and documentation | Implemented; verification complete |
+| CE-03.3A | Production converter code audit, corrections and verification | Completed |
+| CE-03.3B | Final verification and Git checkpoint | Completed; deterministic 68 passed / 5 skipped, integration-enabled 73 passed |
+| CE-04 | ASCII2Unicode adapter | Next; not started; subject to CE-02B and GPL-3.0 review |
 | CE-05 | Encoding registry and detection | Not started |
 | CE-06 | Candidate generation | Not started |
 | CE-07 | Candidate scoring and selection | Not started; no score may be presented as calibrated accuracy without evaluation |

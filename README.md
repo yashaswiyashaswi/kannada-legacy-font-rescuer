@@ -5,9 +5,9 @@ An intelligent Kannada document recovery system that converts legacy-encoded, co
 
 ## Project Status
 
-> **Current Phase:** Milestone 1 — Phase 0 (Project Initialization) on branch `develop`.
+> **Current Phase:** Milestone 2 — Phase 5 (Legacy Conversion) on `feature/conversion-engine`.
 >
-> This repository currently contains only the shared modular directory skeleton, configuration template, and architecture/planning documentation. **No application modules, frameworks, AI models, or dependencies are installed, integrated, or tested yet.**
+> CE-03.1 design, CE-03.2 adapter implementation, and CE-03.3A audit are complete. CE-03.3B final verification passed: deterministic discovery ran 73 tests (68 passed, 5 integration tests skipped), and integration-enabled discovery passed all 73. The pinned KLE adapter reports execution/diagnostic states only; this is not Kannadi CLI integration, independent linguistic accuracy, or a complete page-level Conversion Engine. CE-04 ASCII2Unicode adapter work is next and has not started. No external dependencies were installed.
 
 ---
 
@@ -23,13 +23,13 @@ Build a modular, open-source-first intelligent document recovery system that tra
 
 ## Proposed System Architecture
 
-All application components listed below remain **proposed implementation choices** and have not been implemented. External converter feasibility checks are documented separately; they do not establish production integration or accuracy:
+Except for the adapter-level KLE reference implementation, application components listed below remain **proposed implementation choices**. External converter feasibility checks and adapter parity tests do not establish independent accuracy:
 
 1. **Frontend (proposed: React)** — Document upload, progress tracking, recovery analysis, side-by-side comparison, and AI interaction.
 2. **Backend API & Orchestration (proposed: FastAPI)** — REST API endpoints and recovery workflow orchestration.
 3. **PDF Inspection Engine (proposed: PyMuPDF)** — Extraction of text spans, font metadata, images, bounding boxes, and document metadata.
 4. **Page Classification Engine** — Categorizes pages as clean Unicode, legacy-encoded, corrupted Unicode, scanned, mixed, or uncertain.
-5. **Legacy Conversion Engine (assigned scope)** — Proposed integration of **Kannadi** (primary) and optional experimental **ASCII2Unicode** baseline to generate, evaluate, rank, and select Unicode conversion candidates, flagging uncertain/failed cases for OCR or manual review.
+5. **Legacy Conversion Engine (assigned scope)** — A verified Open Kannada KLE Python reference adapter is implemented as the first text-span backend. Kannadi CLI integration remains blocked locally; ASCII2Unicode remains an optional experimental baseline. Candidate generation, ranking, page-level routing, and accuracy evaluation are not implemented.
 6. **Kannada Structural Validation Engine** — Validates Unicode Kannada script structure, syllable formation, and character sequences.
 7. **OCR Fallback Engine (proposed: Tesseract Kannada & benchmarked alternatives)** — Fallback text recognition for scanned, mixed, or failed-conversion pages.
 8. **Vision-Language Verification Engine** — Compares original rendered page images against recovered text to detect discrepancies.
@@ -53,10 +53,10 @@ kannada-legacy-font-rescuer/
 ├── backend/
 │   ├── __init__.py
 │   ├── app/
-│   │   ├── __init__.py       # Documents planned backend module layout
-│   │   ├── converters/       # Assigned Conversion Engine location (unimplemented)
+│   │   ├── __init__.py       # Documents backend module layout
+│   │   ├── converters/       # Common adapter contracts and pinned KLE adapter
 │   │   └── schemas/          # Shared data contracts location (unimplemented)
-│   └── tests/                # Backend unit/integration tests location
+│   └── tests/                # Fixture validator and converter adapter tests
 ├── benchmarks/               # Benchmark scripts and configurations (outputs ignored)
 ├── data/
 │   ├── ground_truth/         # Verified ground-truth text (trackable)

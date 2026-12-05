@@ -151,7 +151,7 @@ Given Windows 11, `.venv` (Python `3.13.5`, `pip 25.1.1`), **no Rust/Cargo**, an
   - **Option C (Build `kannadi-py` from Rust source):** **Not viable** right now because Rust (`>=1.85`) and Cargo are missing and forbidden to install in this environment.
   - **Option B (Subprocess with prebuilt `kannadi-cli` Windows binary `kannadi-cli-x86_64-pc-windows-msvc.zip`):** Official Windows x86_64 executable exists in `v0.2.0` and needs no Rust toolchain. Caveat: `kannadi to-unicode` only reads/writes files (`--out <DIR>`), not stdin, and Windows Application Control must be checked locally against `kannadi.exe`.
 - **Original proposal, not integrated:** Option B was to use the `kannadi-cli` `v0.2.0` Windows binary behind a Python `KannadiCliAdapter`, with an isolated temporary workspace, `--layout <LAYOUT>`, `--strict` awareness, and parsed `.txt` / `.report.tsv` output. The executable was blocked by Windows Application Control, so feasibility remains incomplete.
-- **Fallback feasibility outcome:** The pinned pure-Python Open Kannada reference was run successfully under Python 3.13.5. It remains a separate backend; no production adapter exists. This does not complete Kannadi CLI integration.
+- **Fallback feasibility outcome:** The pinned pure-Python Open Kannada reference was run successfully under Python 3.13.5. It remains a separate backend. At that feasibility checkpoint no production adapter existed; CE-03.2 later implemented the pinned KLE adapter. This does not complete Kannadi CLI integration.
 - **Potential baseline integration:** If separately approved, an external subprocess boundary can limit technical coupling to `ascii2unicode`; it does not by itself resolve GPL obligations. Alternatively, compare permissively licensed backends for regression behavior while recognizing that Kannadi and the Open Kannada reference share related mapping data and are not independent accuracy baselines.
 - **Long-term migration:** Keep all callers behind an abstract `ConverterAdapter` interface in `backend/app/converters/` so switching from `KannadiCliAdapter` to `KannadiPyAdapter` (when upstream publishes Windows `abi3` wheels) requires zero changes to the Orchestrator.
 
@@ -170,7 +170,7 @@ Given Windows 11, `.venv` (Python `3.13.5`, `pip 25.1.1`), **no Rust/Cargo**, an
 
 From `crates/kannadi-py/tests/test_kannadi.py` and `crates/kannadi/src/legacy/decode.rs` (`VERIFIED FROM SOURCE`):
 
-- **Nudi clean conversion:** `"PÀ£ÀßqÀ"` $\rightarrow$ `"ಕನ್ನಡ"` (`unknown=[]`, `malformed=[]`), documented at Kannadi revision `5012ae055f0d7aa00094b17f9dcc43b0c92fa95e`. This source test documents a Nudi mapping, not the original-document origin of the bytes.
+- **Nudi source-documented example:** The pinned upstream test records an output with empty unknown/malformed diagnostics at Kannadi revision `5012ae055f0d7aa00094b17f9dcc43b0c92fa95e`. This historical source case documents a Nudi mapping, not the original-document origin of the bytes or independent accuracy.
 - **Nudi government-derived fixture:** A source test includes a government-document excerpt; its text is omitted because redistribution rights have not been established. Consult the cited upstream fixture for provenance only.
 - **Akruti sample:** `"dâ}â"` $\rightarrow$ `"ಕನ"`
 - **Mixed Unicode + legacy Nudi:** `"PÀ£ÀßqÀ ನಾಡು PÀ"` $\rightarrow$ `"ಕನ್ನಡ ನಾಡು ಕ"`
@@ -183,7 +183,7 @@ Minimal smoke tests once an adapter is wired: clean Nudi/Akruti/Shree-Lipi/Nudi-
 
 ## 9. Risks and Unresolved Questions
 
-1. **Windows Application Control on `kannadi.exe`:** The authorized v0.2.0 executable was blocked before execution. Kannadi integration remains incomplete; do not retry or bypass policy. The Python reference passed feasibility tests, but no adapter exists.
+1. **Windows Application Control on `kannadi.exe`:** The authorized v0.2.0 executable was blocked before execution. Kannadi integration remains incomplete; do not retry or bypass policy. The separate Python reference adapter was implemented in CE-03.2, audited in CE-03.3A, and verified/checkpointed in CE-03.3B.
 2. **`kannadi-cli` file-I/O & `is_unicode` line-level behavior:** `kannadi to-unicode` reads/writes files (no stdin) and skips lines where `is_unicode()` returns true—behavior on small/mixed spans must be verified at runtime.
 3. **`ascii2unicode` GPL-3.0 boundary & `knconverter` bugs:** Must verify whether the team wants `knconverter` invoked only as an external optional baseline binary (configured outside the repo) given its `isatty()` behavior, English-text corruption, `IndexError` edge cases, and GPL-3.0 license.
 4. **Unverified encodings (`Shree-Kan-0851+`, `AkrutiKndPadmini`, `C-DAC KN-Nandi`):** Kannadi explicitly has no mapping tables for these yet; spans in these fonts must be flagged for OCR/manual review.
@@ -196,7 +196,7 @@ Minimal smoke tests once an adapter is wired: clean Nudi/Akruti/Shree-Lipi/Nudi-
 **Historical initial proposal; current task sequence is recorded in Sections 13–14 and `docs/ROADMAP.md`.**
 
 1. The official v0.2.0 CLI archive passed integrity checks, but Windows Application Control blocked its unsigned executable before any command or conversion could run.
-2. The pinned Open Kannada Python reference passed local feasibility tests. It is not the Kannadi CLI and no production adapter, `EncodingRegistry`, or candidate scorer has been implemented.
+2. The pinned Open Kannada Python reference passed local feasibility tests. It is not the Kannadi CLI; at the time of this historical proposal, no production adapter, `EncodingRegistry`, or candidate scorer had been implemented.
 3. ASCII2Unicode selected runtime feasibility is recorded in Section 15. Independent human-verified ground truth and fixture rights review remain outstanding.
 
 The CLI and Python reference outcomes are recorded below. Actual Kannadi integration remains outstanding for an authorized compatible environment.
@@ -407,5 +407,5 @@ The complete input-code, output-codepoint, diagnostic, detection, and font-info 
 - **Observed limitations:** `CAT` becomes unintended Kannada; mixed English and legacy text is not preserved; leading/trailing whitespace is stripped; unknown characters may pass through without diagnostics; leading arkavattu can raise `IndexError`; malformed Kannada may be returned without validation; and undefined CP1252 bytes may be silently discarded. The wrapper must reject invalid CP1252 bytes before launch. Windows output uses CRLF while KLE returns text without line terminators; retain exact bytes and remove only a recorded terminal newline for semantic comparisons.
 - **Reliability contract:** A future wrapper must use a bounded timeout, strict input/output encoding validation, captured stdout/stderr bytes, return code and duration reporting, and explicit error surfacing. `subprocess.run` with `shell=False` is suitable for the tested piped mode; do not invoke the source through a text pipeline or use its TTY-only file-argument path.
 - **KLE differential:** The four agreements are correlated differential/regression evidence, not independent accuracy evidence. ASCII2Unicode and KLE were compared only on shared Nudi cases. Baraha-specific coverage remains unverified.
-- **Licensing and status:** ASCII2Unicode is GPL-3.0-or-later. Its files remain external; process isolation does not settle license obligations. Keep it optional and experimental until legal/deployment review. No production adapter or conversion engine was implemented. Kannadi CLI integration remains outstanding because Windows Application Control blocked its executable.
+- **Licensing and status:** ASCII2Unicode is GPL-3.0-or-later. Its files remain external; process isolation does not settle license obligations. Keep it optional and experimental until legal/deployment review. No ASCII2Unicode adapter or page-level conversion engine has been implemented. The separate KLE reference adapter was implemented in CE-03.2, audited in CE-03.3A, and verified/checkpointed in CE-03.3B. Kannadi CLI integration remains outstanding because Windows Application Control blocked its executable.
 - **Evidence:** Detailed raw output remains in the external ASCII2Unicode bundle. The aggregate-only report is [benchmarks/feasibility/ascii2unicode_summary.json](../benchmarks/feasibility/ascii2unicode_summary.json); reproduction commands and KLE-manifest acquisition limitations are in [docs/EVALUATION_PROTOCOL.md](EVALUATION_PROTOCOL.md).

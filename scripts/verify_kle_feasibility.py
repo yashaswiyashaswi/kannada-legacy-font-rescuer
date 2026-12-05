@@ -4,50 +4,30 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import importlib.util
 import json
 import os
 import platform
 import sys
 from datetime import datetime, timezone
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+from types import ModuleType
+from uuid import uuid4
 
 
 UPSTREAM_REPOSITORY = "https://github.com/openkannada/legacy-encodings"
-PINNED_REVISION = "bcbf7d9c74b900498c5856691a61f32feaf23b71"
-PINNED_RAW_PREFIX = (
-    "https://raw.githubusercontent.com/openkannada/legacy-encodings/"
-    f"{PINNED_REVISION}/"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
+from backend.app.converters.kle_integrity import (
+    CANONICAL_LAYOUTS,
+    PINNED_REVISION,
+    IntegrityVerificationError,
+    VerifiedBundle,
+    sha256,
+    verify_bundle as verify_pinned_bundle,
 )
-MANIFEST_SHA256 = "40ac42d1c28dd0ef5da950c4e995e2abfd6d725abe43ad9c2696280b0a170b43"
-EXPECTED_PATHS = frozenset(
-    {
-        "reference/kle.py",
-        "reference/adapter.py",
-        "tables/layouts.json",
-        "tables/fonts.json",
-        "tables/json/nudi.json",
-        "tables/json/akruti.json",
-        "tables/json/shree-lipi.json",
-        "tables/json/nudi-b.json",
-        "tables/json/kan-eng.json",
-        "LICENSE-MIT",
-        "LICENSE-APACHE",
-        "LICENSES/MIT.txt",
-        "LICENSES/Apache-2.0.txt",
-        "LICENSES/LicenseRef-Excerpts.txt",
-        "NOTICE.md",
-        "REUSE.toml",
-        "conformance/cases/SOURCE.json",
-        "conformance/cases/shree-lipi.tsv",
-        "conformance/cases/kan-eng.tsv",
-        "conformance/edge-cases.tsv",
-        "conformance/cases/nudi.tsv",
-        "conformance/cases/akruti.tsv",
-        "conformance/cases/nudi-b.tsv",
-    }
-)
+
 EXPECTED_FONTS = {
     "Nudi 01 e": ("nudi", True, False),
     "BRH Kannada": ("nudi", True, False),
@@ -59,7 +39,7 @@ EXPECTED_FONTS = {
     "Shree-Kan-0851": (None, True, False),
     "Arial": (None, False, False),
 }
-EXPECTED_LAYOUTS = ["nudi", "akruti", "shree-lipi", "nudi-b", "kan-eng"]
+EXPECTED_LAYOUTS = list(CANONICAL_LAYOUTS)
 CONVERSION_FIXTURES = (
     (
         "Test 1",
@@ -97,96 +77,11 @@ class AuditError(Exception):
     """Raised when the external feasibility bundle cannot be trusted or loaded."""
 
 
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def git_blob_sha1(data: bytes) -> str:
-    header = f"blob {len(data)}\0".encode("ascii")
-    return hashlib.sha1(header + data).hexdigest()
-
-
-def checked_external_path(root: Path, relative_path: str) -> Path:
-    parsed = PurePosixPath(relative_path)
-    if parsed.is_absolute() or "\\" in relative_path or ".." in parsed.parts:
-        raise AuditError(f"unsafe path in manifest: {relative_path!r}")
-    path = (root / Path(*parsed.parts)).resolve()
+def verify_bundle(root: Path) -> VerifiedBundle:
     try:
-        path.relative_to(root)
-    except ValueError as exc:
-        raise AuditError(f"manifest path escapes the configured directory: {relative_path}") from exc
-    return path
-
-
-def verify_bundle(root: Path) -> tuple[list[dict[str, object]], dict[str, object]]:
-    manifest_path = root / "download-manifest.json"
-    if not manifest_path.is_file():
-        raise AuditError(f"missing integrity manifest: {manifest_path}")
-    manifest_bytes = manifest_path.read_bytes()
-    actual_manifest_hash = sha256(manifest_bytes)
-    if actual_manifest_hash != MANIFEST_SHA256:
-        raise AuditError(
-            "download-manifest.json does not match the reviewed manifest "
-            f"(expected SHA-256 {MANIFEST_SHA256}, got {actual_manifest_hash})"
-        )
-
-    try:
-        manifest = json.loads(manifest_bytes)
-    except json.JSONDecodeError as exc:
-        raise AuditError(f"invalid download manifest JSON: {exc}") from exc
-    if not isinstance(manifest, list) or len(manifest) != len(EXPECTED_PATHS):
-        raise AuditError(f"expected exactly {len(EXPECTED_PATHS)} manifest records")
-
-    records: list[dict[str, object]] = []
-    seen_paths: set[str] = set()
-    for entry in manifest:
-        if not isinstance(entry, dict):
-            raise AuditError("manifest records must be JSON objects")
-        relative_path = entry.get("path")
-        if not isinstance(relative_path, str) or relative_path in seen_paths:
-            raise AuditError(f"invalid or duplicate manifest path: {relative_path!r}")
-        seen_paths.add(relative_path)
-        if entry.get("source_url", "").startswith(PINNED_RAW_PREFIX) is False:
-            raise AuditError(f"source URL is not pinned to {PINNED_REVISION}: {relative_path}")
-
-        path = checked_external_path(root, relative_path)
-        if not path.is_file():
-            raise AuditError(f"missing downloaded file: {path}")
-        data = path.read_bytes()
-        actual_git_blob = git_blob_sha1(data)
-        expected_size = entry.get("size_bytes")
-        expected_sha256 = entry.get("sha256")
-        expected_blob = entry.get("github_blob_sha")
-        recorded_blob = entry.get("calculated_git_blob_sha")
-        if len(data) != expected_size:
-            raise AuditError(f"size mismatch for {relative_path}")
-        if sha256(data) != expected_sha256:
-            raise AuditError(f"SHA-256 mismatch for {relative_path}")
-        if actual_git_blob != expected_blob or actual_git_blob != recorded_blob:
-            raise AuditError(f"Git blob ID mismatch for {relative_path}")
-        if entry.get("blob_match") is not True:
-            raise AuditError(f"manifest records a failed Git blob comparison for {relative_path}")
-
-        records.append(
-            {
-                "path": relative_path,
-                "size_bytes": len(data),
-                "sha256": sha256(data),
-                "git_blob_sha1": actual_git_blob,
-                "verified": True,
-            }
-        )
-
-    if seen_paths != EXPECTED_PATHS:
-        missing = sorted(EXPECTED_PATHS - seen_paths)
-        extra = sorted(seen_paths - EXPECTED_PATHS)
-        raise AuditError(f"unexpected manifest paths; missing={missing}, extra={extra}")
-    return records, {
-        "manifest_sha256": actual_manifest_hash,
-        "pinned_revision": PINNED_REVISION,
-        "files_verified": len(records),
-        "all_sha256_and_git_blob_checks_passed": True,
-    }
+        return verify_pinned_bundle(root)
+    except IntegrityVerificationError as exc:
+        raise AuditError(f"{exc.code}: {exc}") from exc
 
 
 def load_comparison_results(path: Path | None) -> tuple[dict[str, object] | None, str | None]:
@@ -213,13 +108,19 @@ def load_comparison_results(path: Path | None) -> tuple[dict[str, object] | None
     return previous, actual_hash
 
 
-def load_upstream_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise AuditError(f"cannot load verified upstream module: {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
+def load_upstream_module(name: str, source: bytes, filename: str) -> ModuleType:
+    module_name = f"_verified_{name}_{uuid4().hex}"
+    module = ModuleType(module_name)
+    module.__file__ = filename
+    previous_path = list(sys.path)
+    sys.modules[module_name] = module
+    try:
+        exec(compile(source, filename, "exec"), module.__dict__)
+    except Exception:
+        raise
+    finally:
+        sys.path[:] = previous_path
+        sys.modules.pop(module_name, None)
     return module
 
 
@@ -233,8 +134,8 @@ def parse_codes(hex_codes: str) -> list[int]:
     return codes
 
 
-def case_row(path: Path, fixture_id: str) -> dict[str, object]:
-    for line in path.read_text(encoding="utf-8").splitlines():
+def case_row(source: bytes, fixture_id: str) -> dict[str, object]:
+    for line in source.decode("utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         fields = line.split("\t", 4)
@@ -246,11 +147,11 @@ def case_row(path: Path, fixture_id: str) -> dict[str, object]:
                 "expected": fields[3],
                 "source": fields[4],
             }
-    raise AuditError(f"fixture {fixture_id!r} not found in {path}")
+    raise AuditError(f"fixture {fixture_id!r} not found in verified bundle data")
 
 
-def edge_row(path: Path, fixture_id: str) -> dict[str, object]:
-    for line in path.read_text(encoding="utf-8").splitlines():
+def edge_row(source: bytes, fixture_id: str) -> dict[str, object]:
+    for line in source.decode("utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         fields = line.split("\t", 6)
@@ -267,7 +168,7 @@ def edge_row(path: Path, fixture_id: str) -> dict[str, object]:
                 "expected": expected,
                 "source": "Kannadi-derived upstream conformance expectation",
             }
-    raise AuditError(f"fixture {fixture_id!r} not found in {path}")
+    raise AuditError(f"fixture {fixture_id!r} not found in verified bundle data")
 
 
 def codepoints(text: str) -> list[str]:
@@ -279,6 +180,7 @@ def run_checks(
     integrity_records: list[dict[str, object]],
     integrity: dict[str, object],
     comparison_path: Path | None,
+    bundle: VerifiedBundle,
 ) -> dict[str, object]:
     previous, comparison_results_hash = load_comparison_results(comparison_path)
     previous_by_name = (
@@ -291,17 +193,39 @@ def run_checks(
         else {}
     )
 
-    # External source is imported only after every manifest entry has been verified.
-    kle = load_upstream_module("kle", root / "reference" / "kle.py")
-    reference_dir = root / "reference"
-    sys.path.insert(0, str(reference_dir))
-    adapter = load_upstream_module("kle_adapter", reference_dir / "adapter.py")
+    # Execute only source bytes captured and verified by the shared integrity helper.
+    kle = load_upstream_module(
+        "kle",
+        bundle.files["reference/kle.py"],
+        str(root / "reference" / "kle.py"),
+    )
+    previous_kle = sys.modules.get("kle")
+    had_previous_kle = "kle" in sys.modules
+    sys.modules["kle"] = kle
+    try:
+        adapter = load_upstream_module(
+            "kle_adapter",
+            bundle.files["reference/adapter.py"],
+            str(root / "reference" / "adapter.py"),
+        )
+    finally:
+        if had_previous_kle:
+            sys.modules["kle"] = previous_kle
+        else:
+            sys.modules.pop("kle", None)
 
-    tables_dir = root / "tables" / "json"
-    tables = kle.load_tables(directory=tables_dir)
-    layouts = json.loads((root / "tables" / "layouts.json").read_text(encoding="utf-8"))
-    fonts = json.loads((root / "tables" / "fonts.json").read_text(encoding="utf-8"))
-    layout_ids = adapter.layout_ids()
+    tables = {
+        layout_id: kle.Table(
+            json.loads(bundle.files[f"tables/json/{layout_id}.json"].decode("utf-8"))
+        )
+        for layout_id in EXPECTED_LAYOUTS
+    }
+    layouts = json.loads(bundle.files["tables/layouts.json"].decode("utf-8"))
+    fonts = json.loads(bundle.files["tables/fonts.json"].decode("utf-8"))
+    layout_ids = {}
+    for layout in layouts["layouts"]:
+        layout_ids[layout["id"]] = layout["id"]
+        layout_ids.update({alias: layout["id"] for alias in layout.get("aliases", [])})
 
     checks: list[dict[str, object]] = []
 
@@ -413,12 +337,11 @@ def run_checks(
         mixed_expected,
     )
 
-    conformance = root / "conformance" / "cases"
     for name, layout, fixture_id in (
         ("Test 5", "shree-lipi", "shree-lipi-001"),
         ("Test 6", "kan-eng", "kan-eng-001"),
     ):
-        fixture = case_row(conformance / f"{layout}.tsv", fixture_id)
+        fixture = case_row(bundle.files[f"conformance/cases/{layout}.tsv"], fixture_id)
         codes = parse_codes(str(fixture["codes_hex"]))
         run_read(
             name,
@@ -429,7 +352,7 @@ def run_checks(
             str(fixture["expected"]),
         )
 
-    edges = root / "conformance" / "edge-cases.tsv"
+    edges = bundle.files["conformance/edge-cases.tsv"]
     for name, fixture_id in (
         ("Test 7 unknown glyph", "edge-004"),
         ("Test 8 malformed sequence", "edge-032"),
@@ -472,15 +395,9 @@ def run_checks(
 
     # These are representative regression cases, not a population-level accuracy estimate.
     detection_results: list[dict[str, object]] = []
-    detection_ids = {
-        "nudi": ("nudi.tsv", "nudi-001"),
-        "akruti": ("akruti.tsv", "akruti-001"),
-        "shree-lipi": ("shree-lipi.tsv", "shree-lipi-001"),
-        "nudi-b": ("nudi-b.tsv", "nudi-b-001"),
-        "kan-eng": ("kan-eng.tsv", "kan-eng-001"),
-    }
+    detection_ids = {layout: (f"{layout}.tsv", f"{layout}-001") for layout in EXPECTED_LAYOUTS}
     for expected_layout, (filename, fixture_id) in detection_ids.items():
-        fixture = case_row(conformance / filename, fixture_id)
+        fixture = case_row(bundle.files[f"conformance/cases/{filename}"], fixture_id)
         codes = parse_codes(str(fixture["codes_hex"]))
         actual_layout = kle.detect(codes, tables)
         detection_results.append(
@@ -709,12 +626,16 @@ def main() -> int:
     if not args.kle_root:
         parser.error("provide --kle-root or set KLE_ROOT")
 
-    root = Path(args.kle_root).expanduser().resolve()
-    if not root.is_dir():
-        parser.error(f"external KLE directory does not exist: {root}")
+    root = Path(args.kle_root).expanduser()
     try:
-        records, integrity = verify_bundle(root)
-        result = run_checks(root, records, integrity, args.compare_results)
+        bundle = verify_bundle(root)
+        result = run_checks(
+            bundle.root,
+            bundle.manifest_records(),
+            bundle.integrity,
+            args.compare_results,
+            bundle,
+        )
         write_result(result, args.output)
     except AuditError as exc:
         print(f"error: {exc}", file=sys.stderr)

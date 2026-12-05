@@ -1,1 +1,1 @@
-"""Conversion Engine package (proposed Kannadi primary + ASCII2Unicode baseline)."""
+"""Text-span converter contracts and backend adapters."""

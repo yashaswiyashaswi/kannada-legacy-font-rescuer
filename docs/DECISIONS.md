@@ -1,6 +1,6 @@
 # Architectural Decisions & Open Questions
 
-This log records initial architectural decisions, environmental constraints, repository policies, and unresolved questions established during Phase 0 initialization.
+This log records architectural decisions, environmental constraints, repository policies, and unresolved questions established during project initialization and subsequent implementation checkpoints.
 
 ---
 
@@ -68,7 +68,7 @@ This log records initial architectural decisions, environmental constraints, rep
 
 - **Decision:** The pure-Python Open Kannada Legacy Encodings reference reader is the proposed fallback for the blocked Kannadi CLI v0.2.0 executable. It must remain a distinct backend with separate provenance rather than being labeled as a Kannadi CLI conversion.
 - **Rationale:** The official Kannadi Windows executable passed archive integrity verification but was unsigned and blocked by Windows Application Control before execution. The pinned legacy-encodings repository provides standard-library-only Python source and JSON tables and requires no Rust or native extensions.
-- **Status:** Feasibility validated against pinned source at `bcbf7d9c74b900498c5856691a61f32feaf23b71`; 11 exact output comparisons (8 conversion outputs and 3 preservation cases), 2 diagnostic checks, and 5 detection spot checks passed under Python 3.13.5. These are regression checks, not accuracy estimates. No production adapter exists. Keep this backend's provenance separate from Kannadi CLI; the mapping data are related and not an independent baseline.
+- **Status:** At the feasibility checkpoint, validation against pinned source at `bcbf7d9c74b900498c5856691a61f32feaf23b71` produced 11 exact output comparisons (8 conversion outputs and 3 preservation cases), 2 diagnostic checks, and 5 detection spot checks under Python 3.13.5. These are regression checks, not accuracy estimates. CE-03.2 later added the adapter, now audited in CE-03.3A. Keep this backend's provenance separate from Kannadi CLI; the mapping data are related and not an independent baseline.
 
 ## Decision 10 — Separate Backend Provenance and Independent Evaluation
 
@@ -80,14 +80,27 @@ This log records initial architectural decisions, environmental constraints, rep
 
 - **Decision:** Keep independent verified fixtures, upstream source-derived regressions, external-only upstream references, project-authored safety cases, and preservation/malformed cases explicitly separate in `data/manifests/conversion_fixtures.json`. Gate source-derived regression execution on project-owner approval. A proposed or upstream-documented output is not independent ground truth unless a human verification record and source/rights evidence exist.
 - **Rationale:** Converter-derived mappings and upstream case labels can support compatibility/regression checks but do not establish independent accuracy. Expected output must distinguish an intentionally empty string from an absent or withheld value; original legacy bytes and exact text/whitespace must remain inspectable.
-- **Status:** The 22-record manifest and standard-library validator distinguish 16 owner-approved project-authored runnable development cases, one Kannadi-source-documented Nudi regression still gated on separate fixture-use and attribution requirements, and five external-only KLE pointers. The source pair is attributed to the pinned Kannadi test files and MIT OR Apache-2.0 source license evidence; its original-document encoding origin remains unverified. No fixture is human-verified or independent accuracy-eligible. The CE-02C development-fixture checkpoint is approved; independent ground-truth collection and rights review remain separate outstanding evaluation work. CE-03 is next and has not started.
+- **Status:** The 22-record manifest and standard-library validator distinguish 16 owner-approved project-authored runnable development cases, one Kannadi-source-documented Nudi regression still gated on separate fixture-use and attribution requirements, and five external-only KLE pointers. The source pair is attributed to the pinned Kannadi test files and MIT OR Apache-2.0 source license evidence; its original-document encoding origin remains unverified. No fixture is human-verified or independent accuracy-eligible. The CE-02C development-fixture checkpoint is approved; independent ground-truth collection and rights review remain separate outstanding evaluation work. The CE-03.2 adapter was audited in CE-03.3A and verified/checkpointed in CE-03.3B.
+
+## Decision 12 — Adapter-Level Converter Protocol and Results
+
+- **Decision:** Implement a standard-library `typing.Protocol` and adapter-level request/result schemas under `backend/app/converters/`. Keep these separate from the preliminary page-level `ConversionRequest` and `ConversionResult` proposals. Require explicit, idempotent initialization and explicit encoding selection; represent unavailable diagnostics as `None`, preserve exact valid input, record effective options and structured errors, and never return recovered text on failure.
+- **Rationale:** The first adapters need a minimal backend-independent boundary without approving or coupling to page assembly, font detection, candidate generation, scoring, or OCR. Result statuses describe execution and diagnostic availability, not linguistic accuracy.
+- **Status:** CE-03.1 design, CE-03.2 implementation, CE-03.3A audit, and CE-03.3B final verification/Git checkpoint are complete. The page-level contracts remain preliminary and unapproved.
+
+## Decision 13 — Pinned KLE Adapter Integrity and Known Output Limitations
+
+- **Decision:** The Open Kannada KLE adapter verifies the pinned 23-file bundle before loading code, compiles verified source bytes without bytecode loading or global import-path changes, and builds mapping tables from the verified JSON snapshot. The adapter reports the backend's NFC normalization and unreported `ignore`-entry behavior as general capability warnings, preserves original input, and does not claim lossless conversion.
+- **Rationale:** Reopening source/table paths after verification could consume changed files. KLE's documented normalization and ignore behavior can change output without a corresponding per-glyph diagnostic; this must not be confused with evidence of a specific loss event or with `SUCCESS_NO_REPORTED_DIAGNOSTICS` as an accuracy claim.
+- **Status:** CE-03.2 implementation, CE-03.3A audit, and CE-03.3B final verification/Git checkpoint are complete. Path checks reduce but do not eliminate a local verification-to-use race; the configured bundle and parent directories remain within the local operator's trust boundary. Integrity checking is not a sandbox or proof that upstream code is harmless.
+- **Follow-up investigation:** Determine whether KLE ignore-entry matches can be traced reliably without reimplementing its decoder, and whether such tracing can identify actual information loss. Do not fabricate per-glyph removal diagnostics before that investigation is complete.
 
 ---
 
 ## Unresolved Questions (Requiring Team Agreement / Investigation)
 
 1. **Contract Sign-Off:** Do all module owners agree on the preliminary fields, precedence rules, and span-assembly ownership for `PageInspectionResult`, `PageClassificationResult`, `ConversionRequest`/`ConversionResult`, `ValidationResult`, `OcrResult`, and `DocumentRecoveryResult`?
-2. **Converter Runtime Path:** What authorized compatible environment can verify actual Kannadi integration? The local v0.2.0 executable is blocked; do not retry or bypass Windows Application Control. The separately attributed Python reference is feasible but shares related mappings.
+2. **Converter Runtime Path:** What authorized compatible environment can verify actual Kannadi integration? The local v0.2.0 executable is blocked; do not retry or bypass Windows Application Control. The separately attributed Python reference adapter is implemented but shares related mappings.
 3. **Validation Coupling:** Should the Conversion Engine invoke the Validation Engine directly via an injected validator interface/callback, or should candidate scoring live inside the Conversion Engine using shared validation helpers?
 4. **OCR & VLM Stack Selection:** Beyond Tesseract Kannada, which open-source OCR engines and vision-language models satisfy local/offline or budget constraints?
 5. **Database & Vector Store Selection:** Will Phase 11/14 use SQLite/PostgreSQL and FAISS/Chroma/Qdrant?

@@ -1,16 +1,16 @@
 # Conversion Engine Specification — Kannada Legacy-Font Rescuer
 
-> **Status Notice:** This document specifies the planned design and preliminary integration contracts for the **Conversion Engine** (`backend/app/converters/`). No production converter adapter or engine implementation exists. Kannadi v0.2.0 passed archive integrity verification but its executable was blocked by Windows Application Control, so Kannadi CLI integration remains incomplete. The pinned Open Kannada Python reference is a separately attributed feasibility-tested backend, not the Kannadi CLI. ASCII2Unicode passed selected external-process feasibility checks, but remains an optional experimental baseline pending licensing and deployment review; those checks do not establish accuracy or general Windows support.
+> **Status Notice:** This document specifies the planned page-level Conversion Engine and preliminary integration contracts. The adapter-level Protocol, schemas, and pinned Open Kannada KLE reference adapter are implemented, audited, and verified through the CE-03.3B Git checkpoint. Deterministic backend discovery passed 68 of 73 tests with 5 opt-in integration tests skipped; integration-enabled discovery passed all 73. These statuses describe execution and diagnostic availability, not independent accuracy. This does not implement the page-level candidate pipeline or integrate the Kannadi CLI. Kannadi v0.2.0 execution remains blocked locally by Windows Application Control. ASCII2Unicode remains an optional experimental baseline pending licensing and deployment review; CE-04 is next and has not started.
 
 ---
 
 ## 1. Assigned Ownership & Objectives
 
-The **Conversion Engine** is the current developer's primary module (Milestone 2, Phase 5; planned future branch `feature/conversion-engine`).
+The **Conversion Engine** is the current developer's primary module (Milestone 2, Phase 5; branch `feature/conversion-engine`).
 
 ### Core Responsibilities
 
-1. **Integrate Kannadi with Python** as the primary legacy-to-Unicode conversion tool (after verifying its API, supported encodings, Python/OS compatibility, and license).
+1. **Integrate Kannadi with Python** as the proposed long-term primary legacy-to-Unicode tool; its CLI remains blocked locally. The first implemented text-span backend is the separately attributed Open Kannada KLE Python reference adapter.
 2. **Evaluate ASCII2Unicode** as an optional experimental baseline for shared Nudi/Baraha inputs. It is not independent accuracy evidence; production integration is conditional on GPL-3.0-or-later licensing and deployment review.
 3. **Evaluate and verify converter-specific supported encodings**, targeting legacy encodings such as **Nudi**, **Baraha**, **ShreeLipi**, and **Akruti** only where directly supported and verified in each converter.
 4. **Generate conversion candidates** across verified encodings and tools without relying blindly on font names.
@@ -38,7 +38,69 @@ Expected output status distinguishes an exact string (including an intentionally
 
 The project owner approved the 16 project-authored fixtures for development, preservation, routing, and safety testing. The five KLE items remain external reference pointers only; their raw conformance excerpts and expected outputs are not redistributed. The Nudi pair is documented in Kannadi tests at pinned revision `5012ae055f0d7aa00094b17f9dcc43b0c92fa95e`; source attribution records MIT OR Apache-2.0. This source label does not establish original-document encoding provenance, and the fixture remains approval-gated until its separate fixture-use and attribution requirements are resolved. There are zero human-verified fixtures and zero independent accuracy-eligible fixtures. Independent ground-truth collection remains outstanding. Baraha has no separately verified origin sample; the Nudi alias is not Baraha evidence.
 
-The CE-02C development-fixture checkpoint is approved for the 16 project-authored cases; development readiness is not independent accuracy readiness. Independent ground-truth collection, human verification, and rights clearance remain separate outstanding evaluation work. CE-03 is the next task and has not started. No production adapter exists, and Kannadi CLI integration remains blocked locally by Windows Application Control.
+The CE-02C development-fixture checkpoint is approved for the 16 project-authored cases; development readiness is not independent accuracy readiness. Independent ground-truth collection, human verification, and rights clearance remain separate outstanding evaluation work. CE-03.1 design, CE-03.2 implementation, CE-03.3A audit, and CE-03.3B final verification/Git checkpoint are complete. CE-04 ASCII2Unicode adapter work is next and has not started. Kannadi CLI integration remains blocked locally by Windows Application Control.
+
+## 2.2 CE-03.2 Adapter Implementation
+
+The adapter-level API is implemented in:
+
+- `backend/app/converters/schemas.py` — enums, immutable request/result dataclasses, diagnostic positions, warnings, and structured errors.
+- `backend/app/converters/base_converter.py` — backend-independent `Converter` Protocol with explicit `initialize()` and `convert()` calls.
+- `backend/app/converters/kle_integrity.py` — shared verifier for the exact pinned 23-file KLE bundle.
+- `backend/app/converters/kle_adapter.py` — lazy, explicit KLE adapter with strict CP1252 input, five canonical layouts, and `baraha -> nudi` alias resolution.
+
+These are adapter-level span contracts, not implementations or approvals of the preliminary page-level `ConversionRequest` and `ConversionResult` proposals below. The adapter performs no font detection, automatic encoding detection, candidate generation/scoring, OCR, PDF parsing, or page assembly.
+
+### Initialization and configuration
+
+`KleAdapter(bundle_root=...)` uses the explicit root when supplied; otherwise `initialize()` reads `KLE_ROOT`. It does not read the environment or load external code at module import time. Initialization is idempotent and caches its first result: `uninitialized`, `ready`, `unavailable`, or `failed`. Callers must initialize explicitly; `convert()` never initializes or executes external code implicitly.
+
+The verifier checks the pinned manifest SHA-256 and all 23 expected files, including file size, SHA-256, Git blob SHA-1, and exact pinned source URL. It rejects unsafe manifest paths, symbolic links, Windows reparse points, UNC roots, and mapped network drives. It retains the verified bytes as a snapshot. The adapter compiles the verified `reference/kle.py` bytes directly (no `.pyc` loading), creates a unique temporary module name without changing global `sys.path`, and constructs KLE tables from the verified JSON bytes rather than reopening paths. The table constructor, canonical order, entries, longest-match lengths, and sign joins were compared with the pinned loader using verified snapshots. This prevents a post-verification path replacement from changing the code or tables consumed by the adapter.
+
+Path identity is checked before and after each file read, and the opened file handle is compared with the path identity. A residual local TOCTOU boundary remains during filesystem open/read; the adapter assumes the configured bundle and its parent directories are controlled by the local operator. The manifest hash is the trust anchor, not a signature from the upstream publisher. Integrity checking is not a sandbox and does not prove that the pinned upstream code is harmless; it executes in-process after byte verification.
+
+Initialization is serialized and idempotent. Callers must wait for initialization to finish before converting; a concurrent `convert()` can observe the uninitialized state and return `NOT_INITIALIZED`. No general thread-safety guarantee is made for concurrent conversions; callers should serialize them unless their backend's concurrency behavior is independently established.
+
+### Result and diagnostic semantics
+
+Adapter statuses describe execution and diagnostic availability—not linguistic accuracy:
+
+- `SUCCESS_NO_REPORTED_DIAGNOSTICS`: backend diagnostic classes were available and empty.
+- `SUCCESS_WITH_DIAGNOSTICS`: at least one backend or adapter diagnostic was recorded.
+- `SUCCESS_DIAGNOSTICS_UNAVAILABLE`: at least one backend diagnostic class was unavailable and none was reported.
+- Failure statuses always carry `recovered_text=None` and a structured error.
+
+The result preserves exact original text for every valid string request. Effective options record both KLE defaults (`zero_as_anusvara=True`, `kannada_digits=False`) and accepted overrides. Unsupported options and non-boolean values are rejected. Unknown positions remain input-code indices; malformed ranges remain half-open output-code-point coordinates, with the original backend payload retained.
+
+The public adapter-facing classes are `ConverterRequest`, `ConverterResult`, and `InitializationResult`; the common `Converter` Protocol exposes `converter_id`, `backend_version`, `backend_revision`, `supported_encodings`, `initialize()`, and `convert(request)`. Requests carry `raw_text`, explicit `encoding`, and an options mapping. Options are recursively snapshotted into immutable values so later caller mutations cannot change the request. Runtime type errors become structured invalid-input results.
+
+`ConverterResult` records converter identity/version/revision, initialization status, requested and resolved encoding, execution status, exact original and recovered text, effective options, `unknown_glyphs`, `malformed_output`, adapter-level diagnostics, warnings, structured error, and integrity state. A diagnostic field is `None` when unavailable and an empty tuple only when supported and empty. Adapter-level empty-output diagnostics are distinct from backend unknown/malformed reports.
+
+Empty input can return an empty successful output after initialization and encoding resolution. Non-empty input producing empty output returns an explicit adapter diagnostic and warning; it is not labelled diagnostic-free success. Existing Unicode, English, and mixed spans must be routed/preserved by the future orchestrator and must not be blindly passed to this strict-CP1252 legacy adapter.
+
+### Accepted KLE limitations
+
+KLE NFC-normalizes syllable output and may drop table entries marked `ignore` without reporting per-glyph diagnostics. Every non-empty conversion exposes structured **backend-capability** warnings for these behaviors. Such a warning is not evidence that the specific input lost information; the adapter does not invent per-glyph removal diagnostics and does not claim lossless conversion. A separate investigation remains open to trace ignore-rule matches and detect information loss reliably.
+
+### Tests
+
+Deterministic tests require no external bundle:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest backend.tests.test_base_converter backend.tests.test_kle_integrity backend.tests.test_kle_adapter -v
+```
+
+Integration tests are opt-in and require the authorized pinned bundle:
+
+```powershell
+$env:KLE_ROOT = 'C:\path\to\legacy-encodings-bcbf7d9'
+$env:KLE_INTEGRATION_TESTS = '1'
+.\.venv\Scripts\python.exe -m unittest backend.tests.test_kle_adapter_integration -v
+```
+
+They test empty/whitespace behavior, per-layout samples derived at test time from verified mapping tables, and a test-authored byte sequence used to compare unknown/malformed diagnostics against direct KLE calls. These are synthetic compatibility cases, not project-authored mapping evidence or independent ground truth. They do not execute the approval-gated Nudi regression or the five external-only manifest references.
+
+**CE-03.2/CE-03.3B status:** adapter implementation, production-code audit, final verification, and Git checkpoint are complete. CE-04 ASCII2Unicode adapter work is next but not started. KLE ignore-rule tracing, Kannadi CLI integration, independent ground-truth collection, and the page-level engine remain outstanding.
 
 ---
 
@@ -53,7 +115,7 @@ flowchart TD
     D -->|Legacy-Encoded Candidate| F["Candidate Generation (Verified Encodings Only)"]
 
     F --> G["Planned primary: Kannadi CLI (integration incomplete)"]
-    F --> H["Separate backend: Open Kannada Python reference (feasibility tested; no adapter)"]
+    F --> H["Open Kannada KLE reference adapter (implemented, audited, and verified)"]
     F --> J["Optional experimental baseline: ASCII2Unicode (feasibility tested; deployment review pending)"]
     G --> I["Heuristic & Validation Scoring"]
     H --> I
@@ -161,6 +223,6 @@ Before writing conversion code on `feature/conversion-engine`:
 2. **ASCII2Unicode feasibility:** Selected smoke and wrapper checks passed under Windows 11 / Python 3.13.5; results and limitations are recorded in [docs/CONVERTER_RESEARCH.md](CONVERTER_RESEARCH.md) and [docs/EVALUATION_PROTOCOL.md](EVALUATION_PROTOCOL.md). English and mixed text are corrupted, edge sequences can fail, whitespace is stripped, unknown input can pass without diagnostics, and invalid CP1252 bytes can be discarded. Its GPL-3.0-or-later license requires deployment review; subprocess isolation does not settle obligations.
 3. **Team contract alignment:** Confirm `ConversionRequest` / `ConversionResult` and peer contracts in `backend/app/schemas/` with Inspection, Classification, Validation, OCR, and Orchestration owners.
 4. **Independent evaluation readiness:** Obtain legally usable, human-verified Unicode ground truth with document-level train/calibration/test separation. Follow [docs/EVALUATION_PROTOCOL.md](EVALUATION_PROTOCOL.md). Upstream conformance expectations are regression fixtures, not independent accuracy evidence.
-5. **Reference backend boundary:** The Open Kannada Python reference passed feasibility checks, but no production adapter exists. Keep its provenance distinct from Kannadi CLI; a shared mapping lineage means their agreement does not establish independent accuracy.
+5. **Reference backend boundary:** The Open Kannada Python reference passed feasibility checks and has an audited, verified production text-span adapter. Keep its provenance distinct from Kannadi CLI; a shared mapping lineage means their agreement does not establish independent accuracy.
 
 6. **ASCII2Unicode boundary:** Keep the pinned GPL-3.0-or-later script and its notices outside this repository. A future wrapper must validate CP1252 strictly before launch, use a bounded subprocess timeout, preserve captured bytes and line endings, reject undecodable UTF-8 output, and surface nonzero exit/stderr. Do not promise English or mixed-span preservation, Baraha-specific behavior, or general Windows support from the current smoke tests.

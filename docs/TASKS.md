@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-Last updated: CE-02C.3 development-fixture checkpoint approval on `feature/conversion-engine`; 16 project-authored development fixtures approved. No human-verified ground truth has been approved.
+Last updated: CE-03.3B final verification and Git checkpoint on `feature/conversion-engine`. CE-04 ASCII2Unicode adapter is next and has not started. No human-verified ground truth has been approved.
 
 ---
 
@@ -39,8 +39,12 @@ Last updated: CE-02C.3 development-fixture checkpoint approval on `feature/conve
 | CE-02C.1 | Development fixture preparation and corrections | Approved for development | 16 project-authored runnable fixtures; one upstream Nudi regression remains approval-gated; five external-only KLE pointers; zero verified or accuracy-eligible fixtures |
 | CE-02C.2 | Independent ground-truth collection and human verification | Outstanding | Separate evaluation-readiness work; requires authentic encoding-origin evidence, linguistic review, and usage-rights decisions |
 | CE-02C | Development-fixture checkpoint | Approved | Development readiness only; independent accuracy readiness remains outstanding |
-| CE-03 | Converter interface and primary adapter | Next task; Not Started | Kannadi CLI integration remains blocked locally by Windows Application Control; no production implementation started |
-| CE-04 | ASCII2Unicode adapter | Not Started | Only after CE-02B and licensing decision |
+| CE-03 | Converter interface and primary adapter | Completed | CE-03.1 design, CE-03.2 implementation, and CE-03.3A audit complete; final CE-03.3B verification: deterministic 73 discovered / 68 passed / 5 skipped; integration-enabled 73 passed |
+| CE-03.1 | Read-only converter interface and KLE adapter design | Completed | Approved with mandatory corrections |
+| CE-03.2 | Common adapter schemas, Protocol, KLE integrity verifier/adapter, tests, and documentation | Implemented; verification complete | No page-level engine or accuracy claim |
+| CE-03.3A | Production converter code audit, corrections and verification | Completed | Corrected schema invariants, loader cleanup, and status documentation |
+| CE-03.3B | Final verification and Git checkpoint | Completed | Deterministic discovery: 73 discovered, 68 passed, 5 integration tests skipped; integration-enabled discovery: 73 passed, 0 skipped |
+| CE-04 | ASCII2Unicode adapter | Next; Not Started | Requires CE-02B evidence and GPL-3.0-or-later licensing/deployment review |
 | CE-05 | Encoding registry and detection | Not Started | Separate evidence-backed layouts from font hints |
 | CE-06 | Candidate generation | Not Started | Use only verified backend capabilities |
 | CE-07 | Candidate scoring and selection | Not Started | Heuristic scores are not calibrated accuracy probabilities |
@@ -64,7 +68,7 @@ Last updated: CE-02C.3 development-fixture checkpoint approval on `feature/conve
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-02A blocked locally; CE-02A.1, CE-02A.2, and CE-02B complete; CE-02C development fixtures approved; independent evaluation remains outstanding; CE-03 next and not started; no production converter implementation started |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-03.3B checkpoint completed; CE-04 is next but not started; page-level engine and independent evaluation remain outstanding; Kannadi CLI remains blocked locally |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 

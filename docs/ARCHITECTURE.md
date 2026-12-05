@@ -1,6 +1,6 @@
 # System Architecture — Kannada Legacy-Font Rescuer
 
-> **Status Notice:** This document describes the **proposed** system architecture, planned module boundaries, and **preliminary integration contract proposals**. None of the application modules, frameworks, or external tools described here are currently installed, implemented, or tested.
+> **Status Notice:** This document describes the **proposed** system architecture, planned module boundaries, and **preliminary page-level integration contract proposals**. The adapter-level converter Protocol, schemas, and pinned Open Kannada KLE reference adapter are implemented; the page-level engine, routing, scoring, and other application modules remain unimplemented.
 
 ---
 
@@ -16,7 +16,7 @@ Kannada Legacy-Font Rescuer follows a modular, pipeline-oriented architecture de
 | 2 | Backend API | FastAPI | `backend/app/api/` | Proposed / Unimplemented |
 | 3 | PDF Inspection Engine | PyMuPDF | `backend/app/inspection/` | Proposed / Unimplemented |
 | 4 | Page Classification Engine | Custom heuristics / rules | `backend/app/classification/` | Planned / Unimplemented |
-| 5 | Legacy Conversion Engine | **Kannadi** (primary), **ASCII2Unicode** (baseline) | `backend/app/converters/` | **Assigned Scope** / Unimplemented |
+| 5 | Legacy Conversion Engine | Pinned Open Kannada KLE reference adapter; future Kannadi and ASCII2Unicode adapters | `backend/app/converters/` | Adapter implemented; page-level engine unimplemented |
 | 6 | Kannada Structural Validation Engine | Unicode script & syllable validator | `backend/app/validation/` | Planned / Unimplemented |
 | 7 | OCR Fallback Engine | Tesseract Kannada & benchmarked alternatives | `backend/app/ocr/` | Proposed / Unimplemented |
 | 8 | Vision-Language Verification | Open-source or API VLM (TBD) | `backend/app/verification/` | Proposed / Unimplemented |
@@ -85,7 +85,7 @@ backend/
 │   ├── api/              # (Planned) FastAPI routes, upload/status/chat endpoints
 │   ├── inspection/       # (Planned) PyMuPDF span, font, image, bbox extraction
 │   ├── classification/   # (Planned) Page & span category classification
-│   ├── converters/       # (Assigned) Kannadi + ASCII2Unicode conversion engine
+│   ├── converters/       # Converter Protocol, adapter schemas, pinned KLE adapter
 │   ├── validation/       # (Planned) Kannada Unicode & syllable validation
 │   ├── ocr/              # (Planned) Tesseract Kannada & fallback OCR runners
 │   ├── verification/     # (Planned) Rendered image vs. text VLM verification
@@ -102,7 +102,7 @@ backend/
 
 - **PDF Inspection Engine (`inspection/`):** Parses untrusted PDF bytes, extracts raw text at span/line/block granularity, captures font descriptors (`font_name`, `base_font`, `is_embedded`, `is_subset`, `has_tounicode`, `encoding_name`, `font_flags`), bounding boxes, and image coverage ratios, and renders page images when requested. Performs no font conversion or classification decisions.
 - **Page Classification Engine (`classification/`):** Inspects extracted page/span features to assign a page category (`clean_unicode`, `legacy_encoded`, `corrupted_unicode`, `scanned`, `mixed`, `uncertain`) and per-span classifications—explicitly detecting when **multiple fonts and encodings coexist on the same page**. Does not perform conversion or OCR.
-- **Legacy Conversion Engine (`converters/`):** Converts raw legacy-encoded text spans into candidate Unicode outputs using **Kannadi** (primary) and **ASCII2Unicode** (baseline) after verifying each converter's supported encodings, ranks candidates using heuristic quality and validation signals, and returns structured results with provenance and OCR/manual-review flags. **Must not perform PDF parsing or execute OCR.**
+- **Legacy Conversion Engine (`converters/`):** Currently provides the backend-independent converter Protocol and schemas plus the pinned Open Kannada KLE reference adapter. The page-level candidate generation, scoring, validation integration, and OCR/manual-review orchestration remain planned. Kannadi CLI integration remains blocked locally, and ASCII2Unicode remains an optional experimental baseline. The module **must not perform PDF parsing or execute OCR**.
 - **Kannada Structural Validation Engine (`validation/`):** Evaluates any Unicode Kannada string (whether direct PDF text, converted candidate, or OCR output) for valid Kannada Unicode block ranges (`U+0C80–U+0CFF`), syllable (`akshara`) structure, virama/halant ordering, and malformed sequences.
 - **OCR Engine (`ocr/`):** Executes OCR on full page images or specific bounding-box regions when pages are scanned, corrupted without usable recovery, mixed with raster regions, or flagged by the Orchestrator for OCR fallback.
 - **Recovery Orchestrator (`services/`):** Owns **final routing decisions** and **final page assembly**. Coordinates inspection, classification, conversion, validation, OCR fallback, and VLM verification; preserves whitespace, reading order, and non-legacy tokens; distinguishes heuristic quality scores from calibrated confidence estimates; and surfaces low-confidence or failed segments for manual review.
