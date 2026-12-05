@@ -87,10 +87,12 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-02B.1 | ASCII2Unicode runtime preparation | Completed |
 | CE-02B.2A | Pinned source acquisition and integrity verification | Completed; external bundle only |
 | CE-02B.2B | Runtime feasibility smoke tests | Completed; selected cases only, no accuracy claim |
-| CE-02B.3 | Final audit and portable reproducibility harness | Completed; review pending |
+| CE-02B.3 | Final audit and portable reproducibility harness | Completed, reviewed, committed and pushed |
 | CE-02B | ASCII2Unicode feasibility | Technically complete; GPL deployment review remains open |
-| CE-02C | Verified test fixtures | Not started; requires rights review and human-verified ground truth |
-| CE-03 | Converter interface and primary adapter | Not started; actual Kannadi integration requires an authorized compatible environment |
+| CE-02C.1 | Fixture schema, development cases, validator and review worksheet | Approved for 16 project-authored development fixtures; no fixture verified |
+| CE-02C.2 | Independent ground-truth collection, human verification and rights review | Outstanding; separate evaluation-readiness task |
+| CE-02C | Development-fixture checkpoint | Approved: 16 runnable project-authored fixtures; 1 upstream regression approval-gated; 5 external KLE pointers; 0 human-verified and 0 accuracy-eligible; independent ground-truth collection outstanding |
+| CE-03 | Converter interface and primary adapter | Next task; not started; Kannadi CLI remains blocked locally and requires an authorized compatible environment |
 | CE-04 | ASCII2Unicode adapter | Not started; subject to CE-02B and GPL-3.0 review |
 | CE-05 | Encoding registry and detection | Not started |
 | CE-06 | Candidate generation | Not started |

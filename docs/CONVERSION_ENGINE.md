@@ -30,6 +30,16 @@ The **Conversion Engine** is the current developer's primary module (Milestone 2
 - **Diagnostic cleanliness is not linguistic correctness:** A backend `clean` flag only means no unknown glyphs or malformed sequences were reported under that backend's rules. It does not establish that the output is valid or correct Kannada.
 - **Correlated backend evidence:** The Open Kannada Python reference is a separate backend with distinct provenance, but its mapping data are related to Kannadi's. Agreement between them is not an independent accuracy baseline; independent evaluation requires human-verified ground truth.
 
+## 2.1 Development Fixture and Provenance Status
+
+The initial fixture manifest is [`data/manifests/conversion_fixtures.json`](../data/manifests/conversion_fixtures.json); its schema is checked by the standard-library [`scripts/validate_conversion_fixtures.py`](../scripts/validate_conversion_fixtures.py). It distinguishes independently verified legacy data, upstream source-derived regressions, external-only upstream references, project-authored edge cases, clean Unicode, English, mixed spans, and malformed/unsupported input.
+
+Expected output status distinguishes an exact string (including an intentionally empty string) from a pending proposal, an unspecified output, and an output withheld because its source is external. The manifest declares CP1252 for its raw byte representations; the validator strictly decodes bytes, checks text/byte agreement, and allows undefined bytes only when rejection is expected. Mixed cases keep ordered, typed spans. The validator checks IDs, category and encoding identifiers, provenance, verification states, owner-gated regression use, and eligibility constraints. It does not run a converter or validate malformed inputs as Kannada.
+
+The project owner approved the 16 project-authored fixtures for development, preservation, routing, and safety testing. The five KLE items remain external reference pointers only; their raw conformance excerpts and expected outputs are not redistributed. The Nudi pair is documented in Kannadi tests at pinned revision `5012ae055f0d7aa00094b17f9dcc43b0c92fa95e`; source attribution records MIT OR Apache-2.0. This source label does not establish original-document encoding provenance, and the fixture remains approval-gated until its separate fixture-use and attribution requirements are resolved. There are zero human-verified fixtures and zero independent accuracy-eligible fixtures. Independent ground-truth collection remains outstanding. Baraha has no separately verified origin sample; the Nudi alias is not Baraha evidence.
+
+The CE-02C development-fixture checkpoint is approved for the 16 project-authored cases; development readiness is not independent accuracy readiness. Independent ground-truth collection, human verification, and rights clearance remain separate outstanding evaluation work. CE-03 is the next task and has not started. No production adapter exists, and Kannadi CLI integration remains blocked locally by Windows Application Control.
+
 ---
 
 ## 3. Proposed Internal Pipeline

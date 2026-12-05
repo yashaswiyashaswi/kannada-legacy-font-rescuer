@@ -10,7 +10,8 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Shared Integration Branch:** `develop` (created and pushed to `origin/develop`; `main` holds the initial commit).
 - **Current Working Branch:** `feature/conversion-engine` (created from the shared foundation).
 - **Project Phase:** **Milestone 2 — Phase 5 (Conversion Engine feasibility; production implementation has not started)**.
-- **Latest Conversion Engine Task:** **CE-02B.3 — ASCII2Unicode final audit and reproducibility (completed; awaiting review)**.
+- **Latest approved checkpoint:** CE-02C development-fixture readiness approved for 16 project-authored fixtures; Git checkpoint pending.
+- **Current Conversion Engine Task:** **CE-02C.3 — development fixture approval and Git checkpoint**.
 - **Foundation Commit:** `3c450d4f8ad3104be4cd7b1f370061b72a135399`.
 - **Primary Coding Agent:** GitHub Copilot has taken over from Antigravity, whose credits were exhausted.
 - **Completed So Far:**
@@ -27,17 +28,20 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
   - Open Kannada's Python reference is a separate backend that shares related mapping data with Kannadi; agreement between them is not independent accuracy evidence.
 - **ASCII2Unicode Feasibility:** The pinned `knconverter`, `COPYING`, and `README.md` passed independent byte-size, Git blob, and SHA-256 verification. Selected runtime and wrapper checks passed under Windows 11 / Python 3.13.5. Results document English/mixed-text corruption, whitespace loss, missing diagnostics, malformed-sequence failures, and silently discarded undefined CP1252 bytes. No independent accuracy or separately verified Baraha-origin coverage was established. Keep the GPL-3.0-or-later source and raw results outside the repository.
 - **Completed Corrective Work:** Added a project-owned standard-library reproducibility harness that validates pinned external files before execution, requires an explicit external results path, records exact stream bytes, and optionally compares shared Nudi cases with the pinned KLE reader. The aggregate summary and evaluation protocol are repository-safe. No production adapter exists.
+- **CE-02C Development Fixtures:** The 22-record manifest contains 16 owner-approved project-authored preservation/routing/safety fixtures, one source-documented Kannadi Nudi pair still gated on separate fixture-use and attribution requirements, and five external-only KLE pointers. The Nudi pair is pinned to Kannadi revision `5012ae055f0d7aa00094b17f9dcc43b0c92fa95e`; its source license is documented as MIT OR Apache-2.0, but it does not establish original-document encoding provenance. No source excerpts were copied, no fixture is human-verified, and none is independently accuracy-eligible. Independent ground-truth collection remains outstanding.
+- **Next task:** CE-03, converter interface and primary adapter, is next but has not started. Kannadi CLI integration remains blocked locally by Windows Application Control; no production converter implementation exists.
 - **Pending Verification / Approval:**
   - Team approval of the preliminary module contracts.
   - Collaborator invitation acceptance.
   - Authorized compatible environment for actual Kannadi CLI integration; the current executable is blocked by Windows Application Control.
   - GPL-3.0-or-later legal/deployment review before any ASCII2Unicode production use.
-  - Rights review and human-verified ground truth before CE-02C evaluation fixtures; CE-02C has not started.
+  - Separate fixture-use and attribution resolution before executing the upstream Nudi regression.
+  - Independent ground-truth collection, authentic encoding-origin evidence, linguistic verification, and usage-rights review remain outstanding; development-fixture approval does not establish evaluation readiness.
 - **What Does NOT Exist Yet:**
   - **Zero** installed external Python/Node/Rust packages.
   - **Zero** production converter implementation (no Kannadi/ASCII2Unicode integration or candidate-generation code).
   - **Zero** implemented application code (no FastAPI app, no React app, no PyMuPDF inspection, no database, no OCR, no RAG).
-  - No project evaluation dataset, verified ground-truth set, or AI model weights have been added. The minimal pinned KLE conformance files used for feasibility remain outside the repository and are not independent human-verified ground truth.
+  - No project evaluation dataset, human-verified ground-truth set, or AI model weights have been added. The small development fixture manifest is not an evaluation dataset. Pinned KLE conformance files remain external and are not independent project ground truth.
 
 ---
 
@@ -46,8 +50,9 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Assigned Module:** **Conversion Engine** (`backend/app/converters/`).
 - **Current Working Branch:** `feature/conversion-engine`.
 - **Immediate Next Step:**
-  1. Review the completed CE-02B.3 reproducibility checkpoint; do not begin CE-02C or production adapter work without explicit direction.
-  2. Keep the Open Kannada Python reference distinct from Kannadi CLI provenance and do not claim independent accuracy from converter agreement.
+  1. CE-02C development-fixture readiness is approved for the 16 project-authored fixtures; the upstream regression remains approval-gated.
+  2. CE-03 is next but has not started. Independent evaluation readiness remains open; no human-verified fixture or independent accuracy-eligible case exists.
+  3. Keep the Open Kannada Python reference distinct from Kannadi CLI provenance and do not claim independent accuracy from converter agreement.
 - **Later Conversion Engine Steps:**
   1. Apply the completed CE-01 capability findings when implementing converter adapters.
   2. Review and finalize preliminary module integration contracts in [docs/ARCHITECTURE.md](ARCHITECTURE.md) and [docs/CONVERSION_ENGINE.md](CONVERSION_ENGINE.md) with teammates.

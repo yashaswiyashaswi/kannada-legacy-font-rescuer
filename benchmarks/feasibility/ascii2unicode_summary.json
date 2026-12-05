@@ -31,7 +31,7 @@
   "runtime": {
     "python_version": "3.13.5",
     "operating_system": "Windows 11",
-    "execution_timestamp_utc": "2026-12-05T13:58:16.075630+00:00",
+    "execution_timestamp_utc": "2026-12-05T14:24:47.240116+00:00",
     "subprocess_mode": "current Python interpreter, -X utf8, piped stdin, shell=False, 5-second timeout",
     "stdout_line_ending": "CRLF"
   },
@@ -61,7 +61,7 @@
     "all_required_assertions_passed": true
   },
   "fixture_provenance": {
-    "user_provided_expected_pair": 1,
+    "upstream_source_documented_expected_pair": 1,
     "independently_authored_supported_boundaries": 2,
     "converter_derived_regression_cases": 3,
     "independently_authored_exploratory_cases": 7,
@@ -69,6 +69,18 @@
     "invalid_raw_cp1252_byte_characterization": 1,
     "verified_baraha_origin_fixtures": 0,
     "independent_human_verified_ground_truth_cases": 0
+  },
+  "provenance_correction": {
+    "correction": "The expected pair PÀ£ÀßqÀ → ಕನ್ನಡ was documented in upstream Kannadi tests before feasibility reuse; earlier feasibility metadata incorrectly labeled it user-provided.",
+    "source_revision": "5012ae055f0d7aa00094b17f9dcc43b0c92fa95e",
+    "source_locators": [
+      "crates/kannadi-py/tests/test_kannadi.py",
+      "crates/kannadi/src/legacy/decode.rs"
+    ],
+    "source_license": "MIT OR Apache-2.0",
+    "original_document_encoding_provenance_established": false,
+    "human_verified_ground_truth": false,
+    "historical_raw_runtime_evidence_rewritten": false
   },
   "exploratory_characterizations_are_non_gating": true,
   "confirmed_limitations": [

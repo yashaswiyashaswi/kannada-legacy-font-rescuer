@@ -471,8 +471,11 @@ def compare_with_kle(case, ascii_result, kle, tables):
 
 def converter_cases():
     known_provenance = (
-        "User-provided CE-02B.2 expected pair; also present as a Nudi fixture in prior KLE "
-        "smoke evidence. Neither source establishes independent human-verified ground truth."
+        "Expected pair documented in upstream Kannadi tests at revision "
+        "5012ae055f0d7aa00094b17f9dcc43b0c92fa95e "
+        "(crates/kannadi-py/tests/test_kannadi.py; crates/kannadi/src/legacy/decode.rs); "
+        "reused as a CE-02B feasibility input. The source labels it Nudi but does not establish "
+        "original-document encoding provenance or independent human-verified ground truth."
     )
     regression_provenance = (
         "Synthetic input and expected output derived from pinned ASCII2Unicode mapping entries; "
@@ -858,7 +861,7 @@ def main(argv=None):
             },
         },
         "fixtures": {
-            "user_supplied_expected_pair": 1,
+            "upstream_source_documented_expected_pair": 1,
             "independently_authored_boundaries": 2,
             "converter_mapping_regressions": 3,
             "baraha_origin_fixtures": 0,

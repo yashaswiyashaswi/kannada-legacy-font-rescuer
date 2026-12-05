@@ -76,6 +76,12 @@ This log records initial architectural decisions, environmental constraints, rep
 - **Rationale:** The Python reference uses related mapping data and algorithmic assumptions. Conformance outputs sourced from Kannadi are useful for regression, but independent accuracy claims require human-verified Unicode ground truth from document-disjoint evaluation data.
 - **Status:** Adopted for feasibility reporting and future evaluation. Production adapters and an evaluation dataset remain unimplemented.
 
+## Decision 11 — Fixture Provenance, Use Approval, and Human Verification
+
+- **Decision:** Keep independent verified fixtures, upstream source-derived regressions, external-only upstream references, project-authored safety cases, and preservation/malformed cases explicitly separate in `data/manifests/conversion_fixtures.json`. Gate source-derived regression execution on project-owner approval. A proposed or upstream-documented output is not independent ground truth unless a human verification record and source/rights evidence exist.
+- **Rationale:** Converter-derived mappings and upstream case labels can support compatibility/regression checks but do not establish independent accuracy. Expected output must distinguish an intentionally empty string from an absent or withheld value; original legacy bytes and exact text/whitespace must remain inspectable.
+- **Status:** The 22-record manifest and standard-library validator distinguish 16 owner-approved project-authored runnable development cases, one Kannadi-source-documented Nudi regression still gated on separate fixture-use and attribution requirements, and five external-only KLE pointers. The source pair is attributed to the pinned Kannadi test files and MIT OR Apache-2.0 source license evidence; its original-document encoding origin remains unverified. No fixture is human-verified or independent accuracy-eligible. The CE-02C development-fixture checkpoint is approved; independent ground-truth collection and rights review remain separate outstanding evaluation work. CE-03 is next and has not started.
+
 ---
 
 ## Unresolved Questions (Requiring Team Agreement / Investigation)

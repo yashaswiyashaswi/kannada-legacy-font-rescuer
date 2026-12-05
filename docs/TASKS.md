@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-Last updated: CE-02B.3 ASCII2Unicode reproducibility checkpoint completed on `feature/conversion-engine`; awaiting review.
+Last updated: CE-02C.3 development-fixture checkpoint approval on `feature/conversion-engine`; 16 project-authored development fixtures approved. No human-verified ground truth has been approved.
 
 ---
 
@@ -34,10 +34,12 @@ Last updated: CE-02B.3 ASCII2Unicode reproducibility checkpoint completed on `fe
 | CE-02B.1 | ASCII2Unicode runtime preparation | Completed | Pinned source contract reviewed; no runtime execution in preparation |
 | CE-02B.2A | Pinned source acquisition | Completed | Three files verified and retained outside the repository |
 | CE-02B.2B | Runtime feasibility | Completed | Selected supported, exploratory, and wrapper tests ran; no accuracy claim or verified Baraha-origin fixture |
-| CE-02B.3 | Audit and reproducibility checkpoint | Completed; awaiting review | Portable harness and aggregate summary added; no production adapter |
+| CE-02B.3 | Audit and reproducibility checkpoint | Completed, reviewed, committed and pushed | Portable harness and aggregate summary added; no production adapter |
 | CE-02B | ASCII2Unicode feasibility | Technically Complete | GPL-3.0-or-later deployment review remains open; Windows support is not generally established |
-| CE-02C | Verified test fixtures | Not Started | Establish fixture provenance and human-verified Unicode ground truth |
-| CE-03 | Converter interface and primary adapter | Not Started | Actual Kannadi integration remains outstanding for an authorized compatible environment |
+| CE-02C.1 | Development fixture preparation and corrections | Approved for development | 16 project-authored runnable fixtures; one upstream Nudi regression remains approval-gated; five external-only KLE pointers; zero verified or accuracy-eligible fixtures |
+| CE-02C.2 | Independent ground-truth collection and human verification | Outstanding | Separate evaluation-readiness work; requires authentic encoding-origin evidence, linguistic review, and usage-rights decisions |
+| CE-02C | Development-fixture checkpoint | Approved | Development readiness only; independent accuracy readiness remains outstanding |
+| CE-03 | Converter interface and primary adapter | Next task; Not Started | Kannadi CLI integration remains blocked locally by Windows Application Control; no production implementation started |
 | CE-04 | ASCII2Unicode adapter | Not Started | Only after CE-02B and licensing decision |
 | CE-05 | Encoding registry and detection | Not Started | Separate evidence-backed layouts from font hints |
 | CE-06 | Candidate generation | Not Started | Use only verified backend capabilities |
@@ -62,7 +64,7 @@ Last updated: CE-02B.3 ASCII2Unicode reproducibility checkpoint completed on `fe
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-02A blocked locally; CE-02A.1, CE-02A.2, and CE-02B feasibility complete; CE-02C not started; no production converter implementation started |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-02A blocked locally; CE-02A.1, CE-02A.2, and CE-02B complete; CE-02C development fixtures approved; independent evaluation remains outstanding; CE-03 next and not started; no production converter implementation started |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 
