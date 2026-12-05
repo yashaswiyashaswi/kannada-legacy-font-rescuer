@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "converter_identity": "ASCII2Unicode knconverter",
+  "upstream_repository": "https://github.com/aravindavk/ascii2unicode",
+  "pinned_revision": "6d53b9bae48c089bb9e5776b01c55b505005841f",
+  "license": "GPL-3.0-or-later",
+  "source_integrity": {
+    "status": "verified",
+    "external_manifest_used_as_trust_anchor": false,
+    "files": [
+      {
+        "path": "knconverter",
+        "size_bytes": 17534,
+        "git_blob_sha1": "76fbca7310ebfe935245fb0c93cfabc335f2aa09",
+        "sha256": "94bb8421e0e3179ff2a51e11880dca4baace8f28aecb06914b6dc0d661834a7d"
+      },
+      {
+        "path": "COPYING",
+        "size_bytes": 783,
+        "git_blob_sha1": "dac6c108346c618faa145dbc1b09fb422fddc4f8",
+        "sha256": "0dbaf6215e42f9f8ecd230b6f6897bf445cae20e6aeb29ef8fa038317ea0c472"
+      },
+      {
+        "path": "README.md",
+        "size_bytes": 921,
+        "git_blob_sha1": "38f843fce3dbcd4d330b61f87d9db5e95b08d58e",
+        "sha256": "e8e519a2e4b3d590ecef5b5fcdfba404485bee722a524f2c22e2a9f9ff4aead6"
+      }
+    ]
+  },
+  "runtime": {
+    "python_version": "3.13.5",
+    "operating_system": "Windows 11",
+    "execution_timestamp_utc": "2026-12-05T13:58:16.075630+00:00",
+    "subprocess_mode": "current Python interpreter, -X utf8, piped stdin, shell=False, 5-second timeout",
+    "stdout_line_ending": "CRLF"
+  },
+  "tests": {
+    "supported_smoke_assertions": {
+      "passed": 3,
+      "total": 3
+    },
+    "converter_mapping_regressions": {
+      "passed": 3,
+      "total": 3
+    },
+    "exploratory_characterizations": {
+      "matched_recorded_behavior": 10,
+      "total": 10,
+      "gating": false
+    },
+    "wrapper_reliability_assertions": {
+      "passed": 6,
+      "total": 6
+    },
+    "optional_kle_comparisons": {
+      "enabled": true,
+      "agreed": 4,
+      "total": 4
+    },
+    "all_required_assertions_passed": true
+  },
+  "fixture_provenance": {
+    "user_provided_expected_pair": 1,
+    "independently_authored_supported_boundaries": 2,
+    "converter_derived_regression_cases": 3,
+    "independently_authored_exploratory_cases": 7,
+    "source_derived_edge_characterizations": 2,
+    "invalid_raw_cp1252_byte_characterization": 1,
+    "verified_baraha_origin_fixtures": 0,
+    "independent_human_verified_ground_truth_cases": 0
+  },
+  "exploratory_characterizations_are_non_gating": true,
+  "confirmed_limitations": [
+    "The upstream README states Linux-only support; selected Windows pipe tests do not establish general Windows support.",
+    "English CAT converts to unintended Kannada.",
+    "Mixed English and legacy Kannada input is not preserved.",
+    "Leading and trailing whitespace is stripped.",
+    "Unknown characters may pass through without diagnostics.",
+    "Leading arkavattu can raise IndexError.",
+    "Malformed Kannada may be returned without validation.",
+    "Undefined CP1252 bytes may be silently discarded by the upstream decoder.",
+    "A strict CP1252 wrapper, strict UTF-8 output decoding, captured stderr/exit status, and bounded subprocess timeout are necessary.",
+    "Windows CRLF stdout differs from KLE text output without line terminators.",
+    "No separately verified Baraha-origin fixture was tested.",
+    "KLE agreement is correlated differential evidence, not independent accuracy evidence.",
+    "GPL-3.0-or-later production and distribution implications remain subject to legal/deployment review."
+  ],
+  "interpretation": {
+    "counts_are_accuracy_percentages": false,
+    "exploratory_characterizations_are_supported_path_requirements": false,
+    "recommended_role": "Optional experimental Nudi/Baraha baseline only, pending licensing review.",
+    "production_adapter_implemented": false
+  }
+}

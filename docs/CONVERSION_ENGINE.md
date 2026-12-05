@@ -1,6 +1,6 @@
 # Conversion Engine Specification — Kannada Legacy-Font Rescuer
 
-> **Status Notice:** This document specifies the planned design and preliminary integration contracts for the **Conversion Engine** (`backend/app/converters/`). No production converter adapter or engine implementation exists. Kannadi v0.2.0 passed archive integrity verification but its executable was blocked by Windows Application Control, so Kannadi CLI integration remains incomplete. The pinned Open Kannada Python reference is a separately attributed feasibility-tested backend, not the Kannadi CLI. ASCII2Unicode has source-level research, but runtime feasibility remains pending.
+> **Status Notice:** This document specifies the planned design and preliminary integration contracts for the **Conversion Engine** (`backend/app/converters/`). No production converter adapter or engine implementation exists. Kannadi v0.2.0 passed archive integrity verification but its executable was blocked by Windows Application Control, so Kannadi CLI integration remains incomplete. The pinned Open Kannada Python reference is a separately attributed feasibility-tested backend, not the Kannadi CLI. ASCII2Unicode passed selected external-process feasibility checks, but remains an optional experimental baseline pending licensing and deployment review; those checks do not establish accuracy or general Windows support.
 
 ---
 
@@ -11,7 +11,7 @@ The **Conversion Engine** is the current developer's primary module (Milestone 2
 ### Core Responsibilities
 
 1. **Integrate Kannadi with Python** as the primary legacy-to-Unicode conversion tool (after verifying its API, supported encodings, Python/OS compatibility, and license).
-2. **Integrate ASCII2Unicode** as an independent baseline converter for cross-checking and fallback comparison (after verifying its API, supported encodings, and license).
+2. **Evaluate ASCII2Unicode** as an optional experimental baseline for shared Nudi/Baraha inputs. It is not independent accuracy evidence; production integration is conditional on GPL-3.0-or-later licensing and deployment review.
 3. **Evaluate and verify converter-specific supported encodings**, targeting legacy encodings such as **Nudi**, **Baraha**, **ShreeLipi**, and **Akruti** only where directly supported and verified in each converter.
 4. **Generate conversion candidates** across verified encodings and tools without relying blindly on font names.
 5. **Evaluate and rank candidate outputs** using deterministic heuristics, linguistic/structural validation signals, and residual-artifact checks.
@@ -44,7 +44,7 @@ flowchart TD
 
     F --> G["Planned primary: Kannadi CLI (integration incomplete)"]
     F --> H["Separate backend: Open Kannada Python reference (feasibility tested; no adapter)"]
-    F --> J["Optional baseline: ASCII2Unicode (runtime feasibility pending)"]
+    F --> J["Optional experimental baseline: ASCII2Unicode (feasibility tested; deployment review pending)"]
     G --> I["Heuristic & Validation Scoring"]
     H --> I
     J --> I
@@ -148,7 +148,9 @@ flowchart TD
 Before writing conversion code on `feature/conversion-engine`:
 
 1. **Kannadi integration:** Source capability research is complete. The official v0.2.0 Windows executable passed archive integrity verification but was blocked by Windows Application Control before it could run. Actual Kannadi integration remains outstanding for an authorized compatible environment; do not retry or bypass policy.
-2. **ASCII2Unicode feasibility:** Source research is complete; runtime feasibility remains CE-02B. Its GPL-3.0-or-later license and external-process boundary require an explicit deployment decision.
+2. **ASCII2Unicode feasibility:** Selected smoke and wrapper checks passed under Windows 11 / Python 3.13.5; results and limitations are recorded in [docs/CONVERTER_RESEARCH.md](CONVERTER_RESEARCH.md) and [docs/EVALUATION_PROTOCOL.md](EVALUATION_PROTOCOL.md). English and mixed text are corrupted, edge sequences can fail, whitespace is stripped, unknown input can pass without diagnostics, and invalid CP1252 bytes can be discarded. Its GPL-3.0-or-later license requires deployment review; subprocess isolation does not settle obligations.
 3. **Team contract alignment:** Confirm `ConversionRequest` / `ConversionResult` and peer contracts in `backend/app/schemas/` with Inspection, Classification, Validation, OCR, and Orchestration owners.
 4. **Independent evaluation readiness:** Obtain legally usable, human-verified Unicode ground truth with document-level train/calibration/test separation. Follow [docs/EVALUATION_PROTOCOL.md](EVALUATION_PROTOCOL.md). Upstream conformance expectations are regression fixtures, not independent accuracy evidence.
 5. **Reference backend boundary:** The Open Kannada Python reference passed feasibility checks, but no production adapter exists. Keep its provenance distinct from Kannadi CLI; a shared mapping lineage means their agreement does not establish independent accuracy.
+
+6. **ASCII2Unicode boundary:** Keep the pinned GPL-3.0-or-later script and its notices outside this repository. A future wrapper must validate CP1252 strictly before launch, use a bounded subprocess timeout, preserve captured bytes and line endings, reject undecodable UTF-8 output, and surface nonzero exit/stderr. Do not promise English or mixed-span preservation, Baraha-specific behavior, or general Windows support from the current smoke tests.

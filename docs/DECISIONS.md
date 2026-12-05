@@ -16,11 +16,11 @@ This log records initial architectural decisions, environmental constraints, rep
 - **Rationale:** Real Kannada PDFs frequently mix legacy encodings (e.g., Nudi + ShreeLipi), clean Unicode, English numbers/dates, and scanned regions on the same page. Page-wide single-encoding assumptions would corrupt mixed pages.
 - **Status:** Proposed in [docs/ARCHITECTURE.md](ARCHITECTURE.md) and [docs/CONVERSION_ENGINE.md](CONVERSION_ENGINE.md); requires team sign-off.
 
-## Decision 3 — Dual-Tool Conversion Strategy (Kannadi Primary + ASCII2Unicode Baseline)
+## Decision 3 — Kannadi Primary with Optional ASCII2Unicode Experiment
 
-- **Decision:** Propose **Kannadi** as the primary legacy-font converter and **ASCII2Unicode** as an independent baseline for candidate comparison and verification, without writing custom guessed mapping tables. Converter-specific supported encodings must be verified directly before implementation.
-- **Rationale:** Comparing candidates may expose mapping disagreements, while prohibiting unverified manual mapping tables protects linguistic accuracy. Agreement between Kannadi and Open Kannada's reference reader is not independent evidence because their mapping data are related.
-- **Status:** Proposed; source-level capabilities and licenses were audited. Kannadi v0.2.0 passed archive integrity verification but its executable was blocked locally by Windows Application Control. ASCII2Unicode runtime feasibility remains for CE-02B.
+- **Decision:** Keep **Kannadi** as the proposed primary legacy-font converter. Treat **ASCII2Unicode** only as an optional experimental baseline for shared Nudi/Baraha inputs; do not describe it as an independent accuracy oracle. Converter-specific capabilities must be verified directly, and no guessed mapping tables may be added.
+- **Rationale:** Candidate disagreement can help identify regression cases, but agreement is not proof of correctness. ASCII2Unicode has no diagnostics for unknown glyphs, transforms English, loses edge whitespace, and may fail on malformed sequences. Its upstream mapping is a shared Nudi/Baraha table, and no separately verified Baraha-origin fixture is available.
+- **Status:** ASCII2Unicode runtime smoke and wrapper feasibility checks are complete for selected cases under Windows 11 / Python 3.13.5. General Windows support and conversion accuracy are unestablished. Its GPL-3.0-or-later license requires a separate legal/deployment review before production use. Kannadi v0.2.0 remains blocked locally by Windows Application Control.
 
 ## Decision 4 — Font Names Treated as Non-Authoritative Hints
 

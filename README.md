@@ -23,13 +23,13 @@ Build a modular, open-source-first intelligent document recovery system that tra
 
 ## Proposed System Architecture
 
-All components listed below are **proposed implementation choices** and have not yet been installed, integrated, or tested:
+All application components listed below remain **proposed implementation choices** and have not been implemented. External converter feasibility checks are documented separately; they do not establish production integration or accuracy:
 
 1. **Frontend (proposed: React)** — Document upload, progress tracking, recovery analysis, side-by-side comparison, and AI interaction.
 2. **Backend API & Orchestration (proposed: FastAPI)** — REST API endpoints and recovery workflow orchestration.
 3. **PDF Inspection Engine (proposed: PyMuPDF)** — Extraction of text spans, font metadata, images, bounding boxes, and document metadata.
 4. **Page Classification Engine** — Categorizes pages as clean Unicode, legacy-encoded, corrupted Unicode, scanned, mixed, or uncertain.
-5. **Legacy Conversion Engine (assigned scope)** — Proposed integration of **Kannadi** (primary) and **ASCII2Unicode** (independent baseline) to generate, evaluate, rank, and select Unicode conversion candidates, flagging uncertain/failed cases for OCR or manual review.
+5. **Legacy Conversion Engine (assigned scope)** — Proposed integration of **Kannadi** (primary) and optional experimental **ASCII2Unicode** baseline to generate, evaluate, rank, and select Unicode conversion candidates, flagging uncertain/failed cases for OCR or manual review.
 6. **Kannada Structural Validation Engine** — Validates Unicode Kannada script structure, syllable formation, and character sequences.
 7. **OCR Fallback Engine (proposed: Tesseract Kannada & benchmarked alternatives)** — Fallback text recognition for scanned, mixed, or failed-conversion pages.
 8. **Vision-Language Verification Engine** — Compares original rendered page images against recovered text to detect discrepancies.

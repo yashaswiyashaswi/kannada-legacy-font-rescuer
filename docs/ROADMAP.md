@@ -23,8 +23,9 @@
 - **Phase 4: Page Classification**
   - Implement page classification engine to categorize pages into `clean_unicode`, `legacy_encoded`, `corrupted_unicode`, `scanned`, `mixed`, and `uncertain`.
 - **Phase 5: Legacy Conversion** *(Current Developer Assignment)*
-  - Planned integration: Kannadi primary backend, with separately attributed Open Kannada Python reference feasibility and optional ASCII2Unicode baseline.
+  - Planned integration: Kannadi primary backend, with separately attributed Open Kannada Python reference feasibility and an optional experimental ASCII2Unicode baseline.
   - Actual Kannadi CLI integration remains outstanding; v0.2.0 passed archive integrity verification but is blocked locally by Windows Application Control. No production adapter exists.
+  - ASCII2Unicode passed selected runtime smoke checks only; it is not an accuracy measure or independent oracle, and GPL-3.0-or-later deployment review remains open.
   - Support candidate generation only across verified encodings; preserve provenance and diagnostics and flag uncertain or failed spans/pages for OCR or manual review.
 - **Phase 6: Kannada Validation**
   - Implement Kannada structural validation engine (Unicode range checks, grapheme/syllable structure, invalid virama/vowel-sign sequence detection).
@@ -82,8 +83,12 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-01 | Converter capability research | Completed |
 | CE-02A | Kannadi CLI feasibility | Investigated; blocked locally by Windows Application Control |
 | CE-02A.1 | Pure-Python reference feasibility | Completed; no production adapter |
-| CE-02A.2 | Feasibility corrections and reproducibility | Completed; awaiting review |
-| CE-02B | ASCII2Unicode feasibility | Not started |
+| CE-02A.2 | Feasibility corrections and reproducibility | Completed |
+| CE-02B.1 | ASCII2Unicode runtime preparation | Completed |
+| CE-02B.2A | Pinned source acquisition and integrity verification | Completed; external bundle only |
+| CE-02B.2B | Runtime feasibility smoke tests | Completed; selected cases only, no accuracy claim |
+| CE-02B.3 | Final audit and portable reproducibility harness | Completed; review pending |
+| CE-02B | ASCII2Unicode feasibility | Technically complete; GPL deployment review remains open |
 | CE-02C | Verified test fixtures | Not started; requires rights review and human-verified ground truth |
 | CE-03 | Converter interface and primary adapter | Not started; actual Kannadi integration requires an authorized compatible environment |
 | CE-04 | ASCII2Unicode adapter | Not started; subject to CE-02B and GPL-3.0 review |

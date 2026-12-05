@@ -46,6 +46,8 @@ The project-owned [`scripts/verify_kle_feasibility.py`](../scripts/verify_kle_fe
 
 The `download-manifest.json` must match the reviewed manifest SHA-256 recorded in [CONVERTER_RESEARCH.md](./CONVERTER_RESEARCH.md). The historical `smoke-results.json` is not required; the harness retains the inputs and expected outputs for tests 1 through 4, while reading upstream conformance fixtures from the pinned directory.
 
+**KLE bundle acquisition limitation:** The public repository contains the pinned revision and required-path list, but the reviewed 23-record `download-manifest.json` is an external project artifact and is intentionally not committed. A teammate must obtain that exact manifest from the project owner through an approved project file-transfer method, verify its SHA-256 against the recorded pin, then place the 23 files at the relative paths and pinned raw URLs recorded in it. Do not generate a replacement manifest from downloaded content or treat newly calculated hashes as expected values. If the reviewed manifest is unavailable, skip KLE comparison rather than weaken verification. The checker verifies the manifest and files before importing the reader.
+
 In PowerShell, point `KLE_ROOT` at the local pinned directory and run:
 
 ```powershell
@@ -55,14 +57,39 @@ $env:KLE_ROOT = 'D:\path\to\legacy-encodings-bcbf7d9'
 
 Alternatively, pass `--kle-root 'D:\path\to\pinned\snapshot'` instead of setting the variable. To optionally compare against previously retained results, add `--compare-results (Join-Path $env:KLE_ROOT 'smoke-results.json')`; that file is used only for historical comparison, not as a source of fixtures or expected outputs. `.env.example` documents the optional variable, but this script does not read `.env`; set a process environment variable or pass the argument. Detailed results can contain externally sourced fixture output, so save them only outside the repository. The script refuses an output or comparison-results path inside the repository.
 
+## Reproducing the ASCII2Unicode feasibility check
+
+The project-owned [`scripts/verify_ascii2unicode_feasibility.py`](../scripts/verify_ascii2unicode_feasibility.py) uses only the standard library. It does not download, import, or modify the ASCII2Unicode converter source. It independently checks the three pinned source files by byte size, Git blob SHA-1, and SHA-256; it does not trust the external download manifest and does not require historical runtime results. If optional KLE comparison is enabled, it imports the verified external KLE reference only after checking its pinned manifest and files. Keep upstream files and raw result JSON outside Git.
+
+In PowerShell, use a fresh external directory and download only the three files from the exact pinned revision:
+
+```powershell
+$root = Join-Path $env:TEMP 'ascii2unicode-6d53b9b'
+if (Test-Path -LiteralPath $root) { throw 'Choose a fresh external directory before downloading.' }
+New-Item -ItemType Directory -Path $root | Out-Null
+$revision = '6d53b9bae48c089bb9e5776b01c55b505005841f'
+foreach ($name in @('knconverter', 'COPYING', 'README.md')) {
+    $url = "https://raw.githubusercontent.com/aravindavk/ascii2unicode/$revision/$name"
+    & curl.exe --fail --location --silent --show-error --output (Join-Path $root $name) $url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: $url" }
+}
+$env:ASCII2UNICODE_ROOT = $root
+$results = Join-Path $root 'runtime-results-reproduced.json'
+.\.venv\Scripts\python.exe scripts\verify_ascii2unicode_feasibility.py --results $results
+```
+
+The harness requires a new absolute `--results` path outside the repository and refuses to overwrite an existing file. `ASCII2UNICODE_ROOT` may be replaced by `--converter-root`; optional KLE comparison is enabled with `--compare-kle` and `KLE_ROOT` or `--kle-root`. Both environment variables are read directly from the process environment; `.env.example` documents them, but no dotenv parser is installed or used. A KLE comparison additionally requires the reviewed KLE manifest and bundle described above. Raw JSON preserves captured stdout/stderr bytes, decoded text, return codes, durations, and test-level expected/actual results.
+
+The fresh Windows 11 / Python 3.13.5 run passed 3/3 supported smoke assertions, 3/3 converter-derived regression assertions, and 6/6 wrapper reliability assertions. Ten exploratory cases matched their recorded behavior; these are non-gating characterizations, not supported-path requirements. Optional KLE comparison agreed on 4/4 shared Nudi cases. These are smoke/regression counts, not accuracy percentages; mapping-derived expectations and converter agreement are not independent ground truth. No separate Baraha-origin fixture was verified.
+
 ## Licensing and attribution
 
 - The smoke harness is project-authored and does not copy upstream conversion code.
 - The upstream reference reader and mapping tables are MIT OR Apache-2.0; if redistributed in a future integration, preserve applicable license files, `NOTICE.md`, and attribution metadata.
 - Upstream specification/documentation prose is CC-BY-4.0 and requires attribution when reused.
 - Government-derived conformance excerpts carry separate rights and are not covered by the repository's MIT/Apache license. Do not copy their text into this repository without verified redistribution permission.
-- ASCII2Unicode is GPL-3.0-or-later. Do not vendor its source or mapping code; any future runtime/deployment arrangement requires a separate legal and architectural review.
+- ASCII2Unicode is GPL-3.0-or-later. Do not vendor its source or mapping code. Subprocess isolation does not automatically remove GPL obligations; any production runtime or distribution arrangement requires a separate legal and deployment review. Keep it optional and experimental.
 
 ## Current status
 
-The pinned Open Kannada reference smoke checks are documented in [CONVERTER_RESEARCH.md](./CONVERTER_RESEARCH.md), with an aggregate, text-free feasibility summary at `../benchmarks/feasibility/kle_summary.json`. The raw manifest and detailed fixture results remain outside the repository. No complete evaluation dataset or measured accuracy result exists yet.
+The pinned Open Kannada reference smoke checks are documented in [CONVERTER_RESEARCH.md](./CONVERTER_RESEARCH.md), with an aggregate, text-free feasibility summary at `../benchmarks/feasibility/kle_summary.json`. ASCII2Unicode's selected runtime checks and aggregate summary are documented there and at `../benchmarks/feasibility/ascii2unicode_summary.json`. Raw manifests, converter files, and detailed fixture results remain outside the repository. No complete evaluation dataset or measured accuracy result exists yet.
