@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-Last updated: CE-04.3 targeted review corrections and Git checkpoint on `feature/conversion-engine`. CE-05 has not started. No human-verified ground truth has been approved.
+Last updated: CE-05 font registry and evidence-based text-span detection implemented, independently approved by static source review, and awaiting its Git checkpoint on `feature/conversion-engine`. CE-06 has not started. No human-verified ground truth has been approved.
 
 ---
 
@@ -48,8 +48,8 @@ Last updated: CE-04.3 targeted review corrections and Git checkpoint on `feature
 | CE-04.1 | Read-only adapter design | Completed | Approved design; canonical Nudi only and no Baraha-origin coverage claim |
 | CE-04.2 | Adapter implementation and verification | Completed | CE-04.3 targeted corrections verified: 103 deterministic passed / 9 integration skipped; authorized combined suite 112 passed; no independent accuracy claim |
 | CE-04.3 | Targeted review corrections and Git checkpoint | Completed | 112 deterministic discovered / 103 passed / 9 integration skipped; authorized combined suite 112 passed; independent review approved |
-| CE-05 | Encoding registry and detection | Not Started | Separate evidence-backed layouts from font hints |
-| CE-06 | Candidate generation | Not Started | Use only verified backend capabilities |
+| CE-05 | Font registry and evidence-based encoding detection | Implemented; static source review approved | Agent verification: focused 31/31; deterministic 143 discovered / 134 passed / 9 integration skipped / 0 failed; 22 fixture records validated |
+| CE-06 | Candidate generation | Not Started | Consume CE-05 hints and declared capabilities; validate outputs; preserve mixed-span order and provenance |
 | CE-07 | Candidate scoring and selection | Not Started | Heuristic scores are not calibrated accuracy probabilities |
 | CE-08 | Unified Conversion Engine | Not Started | Preserve provenance, diagnostics, raw text, and ordered span contracts |
 | CE-09 | Testing and benchmarking | Not Started | Follow `docs/EVALUATION_PROTOCOL.md`; require independent human-verified ground truth for accuracy |
@@ -71,7 +71,7 @@ Last updated: CE-04.3 targeted review corrections and Git checkpoint on `feature
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-04.3 adapter review and checkpoint complete; CE-05 not started; page-level engine and independent evaluation remain outstanding; Kannadi CLI remains blocked locally |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-05 detector implemented; awaiting independent review/checkpoint; CE-06 candidate conversion and page-level engine remain outstanding; Kannadi CLI remains blocked locally |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 
