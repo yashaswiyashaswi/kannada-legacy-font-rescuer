@@ -7,7 +7,7 @@ An intelligent Kannada document recovery system that converts legacy-encoded, co
 
 > **Current Phase:** Milestone 2 — Phase 5 (Legacy Conversion) on `feature/conversion-engine`.
 >
-> CE-01 through CE-06 are implemented at the text-span layer (`Converter` Protocol, verified KLE adapter, optional disabled-by-default ASCII2Unicode adapter, CE-05 font registry/evidence detector, and CE-06 bounded candidate generator). Page-level Conversion Engine orchestration, CE-07 scoring/selection, and independent accuracy evaluation have not started. Kannadi CLI v0.2.0 remains blocked locally by Windows Application Control; GPL-3.0-or-later deployment review for ASCII2Unicode remains outstanding; no external Python dependencies were installed.
+> CE-01 through CE-06 are committed. The CE-07 checkpoint covers the text-span scorer and selector, the independently reviewed CE-07.5B.1–B.4 corrections, and CE-07.5B.5 documentation and verification. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation. CE-08 has not started and requires separate authorization. Scoring weights, scores, and selection thresholds remain provisional and uncalibrated. Independent accuracy evaluation and page-level orchestration remain pending. Kannadi CLI v0.2.0 remains blocked locally by Windows Application Control, and ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review.
 
 ---
 
@@ -23,13 +23,13 @@ Build a modular, open-source-first intelligent document recovery system that tra
 
 ## Proposed System Architecture
 
-Except for the adapter-level KLE reference implementation, application components listed below remain **proposed implementation choices**. External converter feasibility checks and adapter parity tests do not establish independent accuracy:
+The text-span components under the Legacy Conversion Engine are implemented. The remaining application components are proposed. Converter feasibility checks and synthetic regression tests establish software behavior only.
 
 1. **Frontend (proposed: React)** — Document upload, progress tracking, recovery analysis, side-by-side comparison, and AI interaction.
 2. **Backend API & Orchestration (proposed: FastAPI)** — REST API endpoints and recovery workflow orchestration.
 3. **PDF Inspection Engine (proposed: PyMuPDF)** — Extraction of text spans, font metadata, images, bounding boxes, and document metadata.
 4. **Page Classification Engine** — Categorizes pages as clean Unicode, legacy-encoded, corrupted Unicode, scanned, mixed, or uncertain.
-5. **Legacy Conversion Engine (assigned scope)** — A verified Open Kannada KLE Python reference adapter is implemented as the first text-span backend. Kannadi CLI integration remains blocked locally; ASCII2Unicode remains an optional experimental baseline. Candidate generation, ranking, page-level routing, and accuracy evaluation are not implemented.
+5. **Legacy Conversion Engine (assigned scope)** — Provides KLE and optional ASCII2Unicode adapters, encoding-evidence detection, bounded text-span candidate generation, and deterministic heuristic scoring and selection. External validation, OCR routing, and unified page-level integration remain downstream. See [the conversion engine specification](docs/CONVERSION_ENGINE.md).
 6. **Kannada Structural Validation Engine** — Validates Unicode Kannada script structure, syllable formation, and character sequences.
 7. **OCR Fallback Engine (proposed: Tesseract Kannada & benchmarked alternatives)** — Fallback text recognition for scanned, mixed, or failed-conversion pages.
 8. **Vision-Language Verification Engine** — Compares original rendered page images against recovered text to detect discrepancies.

@@ -92,15 +92,17 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-02C.1 | Fixture schema, development cases, validator and review worksheet | Approved for 16 project-authored development fixtures; no fixture verified |
 | CE-02C.2 | Independent ground-truth collection, human verification and rights review | Outstanding; separate evaluation-readiness task |
 | CE-02C | Development-fixture checkpoint | Approved: 16 runnable project-authored fixtures; 1 upstream regression approval-gated; 5 external KLE pointers; 0 human-verified and 0 accuracy-eligible; independent ground-truth collection outstanding |
-| CE-03 | Converter interface and primary adapter | Completed through CE-03.3B; CE-04 is next |
+| CE-03 | Converter interface and primary adapter | Completed through CE-03.3B |
 | CE-03.1 | Read-only converter interface and KLE adapter design | Completed and approved with corrections |
 | CE-03.2 | Common adapter schemas, Protocol, KLE integrity verifier/adapter, tests, and documentation | Implemented; verification complete |
 | CE-03.3A | Production converter code audit, corrections and verification | Completed |
 | CE-03.3B | Final verification and Git checkpoint | Completed; deterministic 68 passed / 5 skipped, integration-enabled 73 passed |
 | CE-04 | ASCII2Unicode adapter | Implemented and verified (CE-04.1–CE-04.3; optional, disabled by default; GPL-3.0-or-later deployment review open) |
 | CE-05 | Encoding registry and detection | Implemented and verified (conservative font registry and evidence detector; hints only, no accuracy claim) |
-| CE-06 | Candidate generation | CE-06.5 independent static source review approved; CE-06 Git checkpoint in progress (`78` focused passed; `151` deterministic passed / `9` skipped; `22` fixtures validated; not independent linguistic accuracy) |
-| CE-07 | Candidate scoring and selection | Not started; no score may be presented as calibrated accuracy without evaluation |
-| CE-08 | Unified Conversion Engine | Not started |
+| CE-06 | Candidate generation | CE-06.5 passed independent static source review and the Git checkpoint is `c666e15e2264e4d79cec6e3189ea95a520de9cc8`. Historical verification passed 78 focused tests and 151 of 160 discovered tests, with 9 skips and 22 fixture records validated. |
+| CE-07 | Candidate scoring and selection | Implemented with provisional, uncalibrated scoring and selection thresholds. CE-07.3E and CE-07.5B.1–B.4 passed independent static source review. CE-07.5B.5 deterministic verification passed. |
+| CE-07.5C | Final combined independent static review | Approved. C.1 and C.2 documentation corrections accepted. |
+| CE-07.6 | Git checkpoint | Current operation on `feature/conversion-engine` |
+| CE-08 | Unified Conversion Engine | Not started. Requires separate authorization. |
 | CE-09 | Testing and benchmarking | Not started; follow `EVALUATION_PROTOCOL.md` |
 | CE-10 | Team integration | Not started; contract approval and collaborator acceptance remain unverified |

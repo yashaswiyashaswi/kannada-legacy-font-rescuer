@@ -12,14 +12,36 @@ from .candidate_generator import (
     HARD_MAX_ATTEMPTS_PER_SPAN,
     SkippedAttempt,
 )
+from .candidate_scorer import (
+    CandidateScore,
+    CandidateScorer,
+    DiagnosticChannelState,
+    MetricBreakdown,
+    ScoringConfig,
+    SpanScoringResult,
+)
+from .candidate_selector import (
+    AdvisoryRecommendations,
+    CandidateGroup,
+    CandidateSelector,
+    SelectionConfig,
+    SelectionOutcome,
+    SelectionResult,
+)
 from .encoding_detector import EncodingDetector
 from .font_registry import FontRegistry
 
 __all__ = (
+    "AdvisoryRecommendations",
     "CandidateGenerationConfig",
     "CandidateGenerationResult",
     "CandidateGenerator",
+    "CandidateGroup",
+    "CandidateScore",
+    "CandidateScorer",
+    "CandidateSelector",
     "DEFAULT_MAX_ATTEMPTS_PER_SPAN",
+    "DiagnosticChannelState",
     "EncodingDetector",
     "FailedAttempt",
     "FontRegistry",
@@ -27,5 +49,11 @@ __all__ = (
     "GenerationDisposition",
     "GenerationWarning",
     "HARD_MAX_ATTEMPTS_PER_SPAN",
+    "MetricBreakdown",
+    "ScoringConfig",
+    "SelectionConfig",
+    "SelectionOutcome",
+    "SelectionResult",
     "SkippedAttempt",
+    "SpanScoringResult",
 )

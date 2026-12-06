@@ -117,4 +117,24 @@ The fresh Windows 11 / Python 3.13.5 run passed 3/3 supported smoke assertions, 
 
 The pinned Open Kannada reference smoke checks are documented in [CONVERTER_RESEARCH.md](./CONVERTER_RESEARCH.md), with an aggregate, text-free feasibility summary at `../benchmarks/feasibility/kle_summary.json`. ASCII2Unicode's selected runtime checks and aggregate summary are documented there and at `../benchmarks/feasibility/ascii2unicode_summary.json`. External upstream acquisition manifests, converter files, and detailed external runtime results remain outside the repository. No complete evaluation dataset or measured accuracy result exists yet.
 
-The CE-02C development-fixture checkpoint is approved for the 16 project-authored fixtures. The upstream Nudi regression remains separately approval-gated, and the five KLE records remain external-only. No fixture is human-verified or independent accuracy-eligible. Independent ground-truth collection remains outstanding. CE-03 (KLE adapter), CE-04 (optional disabled-by-default ASCII2Unicode adapter), CE-05 (font registry and evidence detector), and CE-06 (bounded text-span candidate generation) are implemented; CE-07 scoring/selection, the page-level engine, and Kannadi CLI integration remain outstanding, with Kannadi CLI blocked locally by Windows Application Control.
+The CE-02C development-fixture checkpoint is approved for the 16 project-authored fixtures. The upstream Nudi regression remains separately approval-gated, and the five KLE records remain external-only. Independent ground-truth collection and Baraha-origin verification remain outstanding. CE-03 through CE-06 provide shared adapter contracts, KLE and optional ASCII2Unicode adapters, encoding-evidence detection, and bounded text-span candidate generation. CE-07 span scoring and selection are implemented. Unified page-level integration, external validation, and OCR routing remain downstream. Native Kannadi remains blocked locally by Windows Application Control.
+
+### CE-07.5B.5 deterministic verification
+
+The following commands ran from the repository root with the existing Windows virtual environment. The opt-in variables were set to `0` for full discovery.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest backend.tests.test_candidate_scorer backend.tests.test_candidate_selector
+$env:KLE_INTEGRATION_TESTS = '0'
+$env:ASCII2UNICODE_INTEGRATION_TESTS = '0'
+.\.venv\Scripts\python.exe -B -m unittest discover -s backend/tests
+.\.venv\Scripts\python.exe -B scripts\validate_conversion_fixtures.py
+```
+
+- Focused tests passed 29 of 29, comprising 12 scorer and 17 selector tests, with zero skips, failures, or errors.
+- Full discovery ran 189 tests with 180 passes, 9 opt-in integration skips, 0 failures, and 0 errors. Negative-path tests emitted expected synthetic converter exceptions, bundle verification warnings, and invalid diagnostic errors.
+- Two initial PowerShell search commands failed because PowerShell rejected their path syntax. Both succeeded when rerun with explicit paths. These search-command failures occurred outside the unit-test runs.
+- The validator accepted 22 schema-v1 records. It reported 16 runnable development fixtures, 5 reference-only records, 1 record requiring owner approval, 6 records pending human review, and 0 accuracy-eligible records. External converter integrations and gated fixture execution were excluded from this run.
+- The virtual environment's Python ran in-memory `compile(source, filename, "exec")` on five CE-07 Python files, including the converter package exports. Strict UTF-8 decoding and a line-by-line trailing-whitespace check passed for all 12 modified and untracked CE-07 files. `git diff --check` exited successfully and emitted Git's LF-to-CRLF warnings for tracked files. The untracked scorer and selector files and their tests were checked directly.
+
+These tests verify software behavior. Scorer weights, scores, and selector thresholds remain provisional and uncalibrated. Missing diagnostics and identical outputs from related backends provide no independent evidence of linguistic accuracy. KLE may normalize syllables to NFC or omit glyphs without per-glyph diagnostics. ASCII2Unicode remains optional, explicitly enabled, and subject to GPL-3.0-or-later deployment review. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation.

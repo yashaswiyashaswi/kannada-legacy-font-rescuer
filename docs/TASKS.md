@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-Last updated: CE-06.5 passed independent static source review; CE-06 Git checkpoint is the current operation on `feature/conversion-engine`. CE-07 scoring and selection has not started. Static review and deterministic tests do not establish independent linguistic accuracy; no human-verified ground truth has been approved.
+The previous Git checkpoint was CE-06 (`c666e15e2264e4d79cec6e3189ea95a520de9cc8`). The CE-07 scorer, selector, reviewed CE-07.5B.1–B.4 corrections, and CE-07.5B.5 verification are included in the CE-07 checkpoint. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation. Independent linguistic evaluation still requires human-verified ground truth.
 
 ---
 
@@ -49,9 +49,14 @@ Last updated: CE-06.5 passed independent static source review; CE-06 Git checkpo
 | CE-04.2 | Adapter implementation and verification | Completed | CE-04.3 targeted corrections verified: 103 deterministic passed / 9 integration skipped; authorized combined suite 112 passed; no independent accuracy claim |
 | CE-04.3 | Targeted review corrections and Git checkpoint | Completed | 112 deterministic discovered / 103 passed / 9 integration skipped; authorized combined suite 112 passed; independent review approved |
 | CE-05 | Font registry and evidence-based encoding detection | Completed | Committed at `3eb8deafd8e16442eeacda73ce4feed4c2e31ab5`; deterministic 143 discovered / 134 passed / 9 integration skipped / 0 failed |
-| CE-06 | Candidate generation | Independent static source review approved; CE-06 Git checkpoint in progress | Caller-owned lifecycle, fail-closed allowlist, internal detector, `CANDIDATE_GENERATION`-only execution, bounded attempts (default 8 / max 16), validated provenance/invariants, `ConverterResult` reuse, raw-text fallback; `78` focused passed; `160` discovered, `151` passed, `9` opt-in integrations skipped, `0` failures; `22` fixtures validated (not independent linguistic accuracy) |
-| CE-07 | Candidate scoring and selection | Not Started | Has not started; heuristic scores are not calibrated accuracy probabilities |
-| CE-08 | Unified Conversion Engine | Not Started | Preserve provenance, diagnostics, raw text, and ordered span contracts |
+| CE-06 | Candidate generation | Completed | Committed at `c666e15e2264e4d79cec6e3189ea95a520de9cc8`; caller-owned lifecycle, fail-closed allowlist, internal detector, `CANDIDATE_GENERATION`-only execution, bounded attempts (default 8 / max 16), validated provenance/invariants, `ConverterResult` reuse, raw-text fallback |
+| CE-07.3 | Candidate scorer (through CE-07.3E) | Approved by independent static review | `backend/app/converters/candidate_scorer.py` and `backend/tests/test_candidate_scorer.py`; CE-07.3E approved CE-07.3D safeguards (`12/12` focused passed; earlier intermediate test-setup/post-base-chain failures resolved); broader linguistic/contextual residual refinement deferred to CE-09 |
+| CE-07.4 | Candidate selector | Implemented | Exact-text grouping with maximum member score, deterministic tie-breakers, uncalibrated `0.72` minimum and `0.08` margin, and exact-tie abstention even at zero margin. Initial verification passed 9 focused selector tests and 172 of 181 discovered tests, with 9 skips. |
+| CE-07.5B.1–B.4 | Targeted selector corrections | Approved by independent static review | Zero-evidence rejection, required informational warning reasons, per-candidate warning-reference deduplication, and ineligible candidate identity ordering. |
+| CE-07.5B.5 | Documentation and deterministic verification | Executed | 29 focused passed. Full discovery ran 189 tests with 180 passes, 9 skips, 0 failures and 0 errors. The fixture validator confirmed 22 records and zero accuracy-eligible records. |
+| CE-07.5C | Final combined independent static review | Approved | C.1 and C.2 documentation corrections accepted. |
+| CE-07.6 | Git checkpoint | Current operation | Authorized for `origin/feature/conversion-engine`. |
+| CE-08 | Unified Conversion Engine | Not Started | Requires separate authorization. Preserve provenance, diagnostics, raw text, and ordered span contracts. |
 | CE-09 | Testing and benchmarking | Not Started | Follow `docs/EVALUATION_PROTOCOL.md`; require independent human-verified ground truth for accuracy. Deferred defensive improvements from CE-06 review: (1) `FailedAttempt.error` consistency with retained `ConverterResult.error`; (2) defensive handling of mutable or exception-raising backend identity/capability properties; (3) additional malformed public-result construction tests |
 | CE-10 | Team integration | Not Started | Contract approval and collaborator participation remain unverified |
 
@@ -71,7 +76,7 @@ Last updated: CE-06.5 passed independent static source review; CE-06 Git checkpo
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-05 committed; CE-06.5 approved by static source review and undergoing CE-06 Git checkpoint; CE-07 scoring/selection has not started; Kannadi CLI blocked by Windows Application Control, GPL review / independent ground truth / Baraha-origin verification / preliminary team contracts open |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-06 committed. CE-07 span scoring and selection are implemented. CE-07.5C approved and CE-07.6 is the current Git checkpoint. Native Kannadi remains blocked. GPL review, independent ground truth, Baraha-origin verification, and team contract approval remain open. |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 
