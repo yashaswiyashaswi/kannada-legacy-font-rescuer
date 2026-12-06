@@ -1,0 +1,71 @@
+"""Classifier & UI support package for Kannada Legacy-Font Rescuer (Person 1)."""
+
+from classifier.page_classifier import (
+    ALL_LABELS,
+    LABEL_CLEAN,
+    LABEL_CORRUPTED,
+    LABEL_LEGACY,
+    LABEL_SCANNED,
+    ClassificationThresholds,
+    classify_document,
+    classify_page,
+    find_legacy_font_matches,
+)
+from classifier.pdf_extractor import (
+    EmptyPDFError,
+    InvalidPDFError,
+    PDFExtractionError,
+    PDFPasswordError,
+    extract_page_fonts,
+    extract_page_text,
+    extract_pdf_info,
+    get_pdf_page_count,
+    render_page_image,
+)
+from classifier.result_formatter import (
+    count_classifications,
+    format_extracted_text_export,
+    generate_document_summary,
+    prepare_text_comparison,
+    results_to_dataframe,
+    summary_to_dataframe,
+)
+from classifier.text_analyzer import (
+    analyze_text,
+    calculate_kannada_latin_ratio,
+    count_kannada_characters,
+    count_latin_characters,
+    detect_stray_vowel_signs,
+)
+
+__all__ = [
+    "ALL_LABELS",
+    "ClassificationThresholds",
+    "EmptyPDFError",
+    "InvalidPDFError",
+    "LABEL_CLEAN",
+    "LABEL_CORRUPTED",
+    "LABEL_LEGACY",
+    "LABEL_SCANNED",
+    "PDFExtractionError",
+    "PDFPasswordError",
+    "analyze_text",
+    "calculate_kannada_latin_ratio",
+    "classify_document",
+    "classify_page",
+    "count_classifications",
+    "count_kannada_characters",
+    "count_latin_characters",
+    "detect_stray_vowel_signs",
+    "extract_page_fonts",
+    "extract_page_text",
+    "extract_pdf_info",
+    "find_legacy_font_matches",
+    "format_extracted_text_export",
+    "generate_document_summary",
+    "get_pdf_page_count",
+    "prepare_text_comparison",
+    "render_page_image",
+    "results_to_dataframe",
+    "summary_to_dataframe",
+]
