@@ -121,6 +121,23 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Optional UTF-8 file path to save only the extracted Unicode OCR text.",
     )
+    parser.add_argument(
+        "--preserve-layout",
+        action="store_true",
+        help="Opt in to geometry-based layout and table reconstruction.",
+    )
+    parser.add_argument(
+        "--output-json",
+        type=str,
+        default=None,
+        help="Optional UTF-8 path for structured layout JSON.",
+    )
+    parser.add_argument(
+        "--output-html",
+        type=str,
+        default=None,
+        help="Optional UTF-8 path for semantic layout HTML.",
+    )
     return parser.parse_args()
 
 
@@ -138,8 +155,12 @@ def main() -> int:
             print(f"Generated temporary Kannada+English sample image: {image_path}")
 
         use_preprocess = bool(args.preprocess and not args.no_preprocess)
+        preserve_layout = bool(
+            args.preserve_layout or args.output_json or args.output_html
+        )
         config = TesseractOcrConfig(tesseract_cmd=args.tesseract_cmd)
         config.preprocessing.enabled = use_preprocess
+        config.preserve_layout = preserve_layout
         engine = TesseractOcrEngine(config=config)
 
         request = OcrRequest(
@@ -148,6 +169,7 @@ def main() -> int:
             page_image_path=str(image_path),
             regions=args.region,
             languages=["kan", "eng"],
+            preserve_layout=preserve_layout,
         )
         result = engine.process(
             request,
@@ -160,6 +182,23 @@ def main() -> int:
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(result.ocr_text, encoding="utf-8")
             print(f"Saved extracted Unicode text (UTF-8) to: {output_path}")
+        if args.output_json and not result.ocr_failed:
+            if result.structured_output is None:
+                raise RuntimeError("Layout JSON was requested but no structured output was produced.")
+            json_path = Path(args.output_json)
+            json_path.parent.mkdir(parents=True, exist_ok=True)
+            json_path.write_text(
+                json.dumps(result.structured_output, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            print(f"Saved structured OCR JSON (UTF-8) to: {json_path}")
+        if args.output_html and not result.ocr_failed:
+            if result.html_output is None:
+                raise RuntimeError("Layout HTML was requested but no HTML output was produced.")
+            html_path = Path(args.output_html)
+            html_path.parent.mkdir(parents=True, exist_ok=True)
+            html_path.write_text(result.html_output, encoding="utf-8")
+            print(f"Saved semantic OCR HTML (UTF-8) to: {html_path}")
 
         print("\n=== OCR Result Summary ===")
         print(f"Document ID      : {result.document_id}")

@@ -6,7 +6,7 @@ import json
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Literal, Optional, Sequence
 
 from backend.app.ocr.config import OcrPreprocessingConfig, TesseractOcrConfig
 from backend.app.ocr.engine import TesseractOcrEngine
@@ -40,8 +40,31 @@ class CerMetrics:
 
 
 @dataclass(slots=True)
+class StructuralMetrics:
+    """Structural checks against an explicitly labeled page layout."""
+
+    table_detection_correct: Optional[bool] = None
+    row_count_correct: Optional[bool] = None
+    column_count_correct: Optional[bool] = None
+    cell_association_accuracy: Optional[float] = None
+    reading_order_correct: Optional[bool] = None
+
+
+@dataclass(slots=True)
+class StructuralMetricSummary:
+    """Mean structural outcomes over samples with corresponding reference labels."""
+
+    labeled_sample_count: int
+    table_detection_accuracy: Optional[float]
+    row_count_accuracy: Optional[float]
+    column_count_accuracy: Optional[float]
+    cell_association_accuracy: Optional[float]
+    reading_order_accuracy: Optional[float]
+
+
+@dataclass(slots=True)
 class EvaluationSample:
-    """One verified evaluation sample linking an image to exact reference text."""
+    """An OCR sample whose reference status is explicit and defaults to draft."""
 
     sample_id: str
     image_path: str
@@ -49,6 +72,26 @@ class EvaluationSample:
     category: str = "unspecified"
     reference_provenance: str = ""
     notes: str = ""
+    reference_status: Literal["draft", "verified"] = "draft"
+    verified_by: str = ""
+    verified_at: str = ""
+    reference_structure: Optional[dict[str, Any]] = None
+
+    def __post_init__(self) -> None:
+        if self.reference_status not in ("draft", "verified"):
+            raise ValueError(
+                "reference_status must be either 'draft' or 'verified'."
+            )
+        if self.reference_status == "verified" and (
+            not self.verified_by.strip() or not self.verified_at.strip()
+        ):
+            raise ValueError(
+                "Verified references require non-empty verified_by and verified_at."
+            )
+        if self.reference_structure is not None and not isinstance(
+            self.reference_structure, dict
+        ):
+            raise ValueError("reference_structure must be a JSON object.")
 
 
 @dataclass(slots=True)
@@ -70,12 +113,15 @@ class SampleEvaluationResult:
     category: str
     config_name: str
     extracted_text: str
-    metrics: CerMetrics
+    metrics: Optional[CerMetrics]
     mean_engine_score: float
     duration_seconds: float
     ocr_failed: bool
     warnings: list[str] = field(default_factory=list)
     error: Optional[str] = None
+    reference_status: Literal["draft", "verified"] = "draft"
+    provisional_metrics: Optional[CerMetrics] = None
+    structural_metrics: Optional[StructuralMetrics] = None
 
 
 @dataclass(slots=True)
@@ -90,10 +136,18 @@ class ConfigurationEvaluationSummary:
     evaluated_non_empty_count: int
     empty_reference_count: int
     failed_count: int
+    verified_reference_count: int
+    draft_reference_count: int
+    evaluated_draft_non_empty_count: int
     micro_cer: Optional[float]
     macro_cer: Optional[float]
     micro_normalized_whitespace_cer: Optional[float]
-    exact_match_rate: float
+    exact_match_rate: Optional[float]
+    micro_provisional_cer: Optional[float]
+    macro_provisional_cer: Optional[float]
+    provisional_exact_match_rate: Optional[float]
+    structural_metrics: StructuralMetricSummary
+    provisional_structural_metrics: StructuralMetricSummary
     mean_engine_score: float
     total_duration_seconds: float
     total_reference_codepoints: int
@@ -119,6 +173,10 @@ class EvaluationBenchmarkReport:
             "confidence_note": (
                 "mean_engine_score is raw Tesseract word confidence only, not "
                 "calibrated character accuracy; use CER against verified references."
+            ),
+            "reference_status_note": (
+                "Only references explicitly marked verified with reviewer and date "
+                "contribute to verified CER. Draft-reference comparisons are provisional."
             ),
             "summaries": [asdict(summary) for summary in self.summaries],
         }
@@ -251,6 +309,176 @@ def compute_cer(
     )
 
 
+def compute_structural_metrics(
+    reference: dict[str, Any],
+    hypothesis: Optional[dict[str, Any]],
+) -> StructuralMetrics:
+    """Compare detected table/block structure with optional manifest annotations.
+
+    The reference shape accepts ``has_table``, ``tables`` (with ``rows``/``cells``),
+    and ``reading_order``. Cell association is scored by exact text at each
+    annotated table/row/column position.
+    """
+    if not isinstance(reference, dict):
+        raise ValueError("Structural reference must be a JSON object.")
+    predicted = hypothesis if isinstance(hypothesis, dict) else {}
+    expected_tables = reference.get("tables")
+    if expected_tables is not None and not isinstance(expected_tables, list):
+        raise ValueError("Structural reference 'tables' must be a list.")
+    predicted_tables = predicted.get("tables", [])
+    if not isinstance(predicted_tables, list):
+        predicted_tables = []
+
+    expected_has_table = reference.get(
+        "has_table", bool(expected_tables) if expected_tables is not None else None
+    )
+    table_detection_correct = (
+        bool(predicted_tables) == expected_has_table
+        if isinstance(expected_has_table, bool)
+        else None
+    )
+
+    row_count_correct: Optional[bool] = None
+    column_count_correct: Optional[bool] = None
+    cell_correct = 0
+    cell_total = 0
+    if expected_tables:
+        row_comparisons: list[bool] = []
+        column_comparisons: list[bool] = []
+        for table_index, expected_table in enumerate(expected_tables):
+            if not isinstance(expected_table, dict):
+                raise ValueError("Each structural reference table must be an object.")
+            actual_table = (
+                predicted_tables[table_index]
+                if table_index < len(predicted_tables)
+                and isinstance(predicted_tables[table_index], dict)
+                else {}
+            )
+            expected_rows = expected_table.get("rows", [])
+            actual_rows = actual_table.get("rows", [])
+            if not isinstance(expected_rows, list):
+                raise ValueError("Structural reference table 'rows' must be a list.")
+            if not isinstance(actual_rows, list):
+                actual_rows = []
+            expected_row_count = expected_table.get("row_count", len(expected_rows))
+            actual_row_count = actual_table.get("row_count", len(actual_rows))
+            row_comparisons.append(expected_row_count == actual_row_count)
+
+            expected_col_count = expected_table.get("col_count")
+            if expected_col_count is None and expected_rows:
+                first_row = expected_rows[0]
+                expected_cells = first_row.get("cells", []) if isinstance(first_row, dict) else []
+                expected_col_count = len(expected_cells)
+            actual_col_count = actual_table.get("col_count")
+            if actual_col_count is None and actual_rows:
+                first_row = actual_rows[0]
+                actual_cells = first_row.get("cells", []) if isinstance(first_row, dict) else []
+                actual_col_count = len(actual_cells)
+            column_comparisons.append(
+                expected_col_count is not None
+                and expected_col_count == actual_col_count
+            )
+
+            for row_index, expected_row in enumerate(expected_rows):
+                if not isinstance(expected_row, dict):
+                    raise ValueError("Each structural reference row must be an object.")
+                expected_cells = expected_row.get("cells", [])
+                if not isinstance(expected_cells, list):
+                    raise ValueError("Structural reference row 'cells' must be a list.")
+                actual_row = (
+                    actual_rows[row_index]
+                    if row_index < len(actual_rows)
+                    and isinstance(actual_rows[row_index], dict)
+                    else {}
+                )
+                actual_cells = actual_row.get("cells", [])
+                if not isinstance(actual_cells, list):
+                    actual_cells = []
+                for col_index, expected_cell in enumerate(expected_cells):
+                    if isinstance(expected_cell, dict):
+                        if "text" not in expected_cell:
+                            continue
+                        expected_text = str(expected_cell["text"])
+                    else:
+                        expected_text = str(expected_cell)
+                    actual_cell = (
+                        actual_cells[col_index]
+                        if col_index < len(actual_cells)
+                        and isinstance(actual_cells[col_index], dict)
+                        else {}
+                    )
+                    cell_correct += actual_cell.get("text") == expected_text
+                    cell_total += 1
+        if len(expected_tables) == len(predicted_tables):
+            row_count_correct = all(row_comparisons)
+            column_count_correct = all(column_comparisons)
+        else:
+            row_count_correct = False
+            column_count_correct = False
+
+    cell_association_accuracy = (
+        round(cell_correct / float(cell_total), 6) if cell_total else None
+    )
+    reading_order_correct: Optional[bool] = None
+    if "reading_order" in reference:
+        expected_order = reference["reading_order"]
+        if not isinstance(expected_order, list):
+            raise ValueError("Structural reference 'reading_order' must be a list.")
+        actual_order = predicted.get("reading_order", [])
+        if not isinstance(actual_order, list):
+            actual_order = []
+        text_blocks = predicted.get("text_blocks", [])
+        if not isinstance(text_blocks, list):
+            text_blocks = []
+        reading_order_correct = len(expected_order) == len(actual_order)
+        for index, expected_item in enumerate(expected_order):
+            if index >= len(actual_order) or not isinstance(actual_order[index], dict):
+                reading_order_correct = False
+                break
+            actual_item = actual_order[index]
+            if isinstance(expected_item, str):
+                reading_order_correct = (
+                    reading_order_correct
+                    and actual_item.get("block_type") == expected_item
+                )
+                continue
+            if not isinstance(expected_item, dict):
+                raise ValueError("Reading-order entries must be strings or objects.")
+            for key in ("block_type", "table_index"):
+                if key in expected_item and actual_item.get(key) != expected_item[key]:
+                    reading_order_correct = False
+            if "text" in expected_item:
+                block_index = actual_item.get("text_block_index")
+                actual_text = (
+                    text_blocks[block_index].get("text")
+                    if isinstance(block_index, int)
+                    and 0 <= block_index < len(text_blocks)
+                    and isinstance(text_blocks[block_index], dict)
+                    else None
+                )
+                if actual_text != expected_item["text"]:
+                    reading_order_correct = False
+
+    return StructuralMetrics(
+        table_detection_correct=table_detection_correct,
+        row_count_correct=row_count_correct,
+        column_count_correct=column_count_correct,
+        cell_association_accuracy=cell_association_accuracy,
+        reading_order_correct=reading_order_correct,
+    )
+
+
+def _parse_reference_status(value: Any, sample_id: str) -> Literal["draft", "verified"]:
+    status = str(value).strip().lower()
+    if status == "draft":
+        return "draft"
+    if status == "verified":
+        return "verified"
+    raise ValueError(
+        f"Manifest sample '{sample_id}' has invalid reference_status '{status}'."
+    )
+
+
 def load_evaluation_manifest(manifest_path: str | Path) -> list[EvaluationSample]:
     """Load evaluation samples from a JSON manifest file."""
     path = Path(manifest_path)
@@ -283,9 +511,54 @@ def load_evaluation_manifest(manifest_path: str | Path) -> list[EvaluationSample
                 category=str(item.get("category", "unspecified")),
                 reference_provenance=str(item.get("reference_provenance", "")),
                 notes=str(item.get("notes", "")),
+                reference_status=_parse_reference_status(
+                    item.get("reference_status", "draft"), sample_id
+                ),
+                verified_by=str(item.get("verified_by", "")),
+                verified_at=str(item.get("verified_at", "")),
+                reference_structure=item.get("reference_structure"),
             )
         )
     return samples
+
+
+def _structural_summary(
+    results: Sequence[SampleEvaluationResult],
+) -> StructuralMetricSummary:
+    metrics = [
+        result.structural_metrics
+        for result in results
+        if result.structural_metrics
+        and any(
+            getattr(result.structural_metrics, name) is not None
+            for name in (
+                "table_detection_correct",
+                "row_count_correct",
+                "column_count_correct",
+                "cell_association_accuracy",
+                "reading_order_correct",
+            )
+        )
+    ]
+
+    def average(attribute: str) -> Optional[float]:
+        values = [
+            getattr(metric, attribute)
+            for metric in metrics
+            if getattr(metric, attribute) is not None
+        ]
+        if not values:
+            return None
+        return round(sum(float(value) for value in values) / len(values), 6)
+
+    return StructuralMetricSummary(
+        labeled_sample_count=len(metrics),
+        table_detection_accuracy=average("table_detection_correct"),
+        row_count_accuracy=average("row_count_correct"),
+        column_count_accuracy=average("column_count_correct"),
+        cell_association_accuracy=average("cell_association_accuracy"),
+        reading_order_accuracy=average("reading_order_correct"),
+    )
 
 
 def evaluate_configuration(
@@ -294,7 +567,7 @@ def evaluate_configuration(
     *,
     tesseract_cmd: Optional[str] = None,
 ) -> tuple[ConfigurationEvaluationSummary, str]:
-    """Evaluate one OCR configuration across all supplied verified samples."""
+    """Evaluate verified CER separately from draft-reference comparisons."""
     prep_cfg = (
         config_spec.preprocessing_config
         if config_spec.preprocessing_config is not None
@@ -318,7 +591,13 @@ def evaluate_configuration(
     non_empty_cers: list[float] = []
     empty_ref_count = 0
     failed_count = 0
+    verified_count = 0
+    draft_count = 0
     exact_matches = 0
+    provisional_exact_matches = 0
+    provisional_ref_cp = 0
+    provisional_edits = 0
+    provisional_non_empty_cers: list[float] = []
     engine_scores: list[float] = []
 
     for idx, sample in enumerate(samples, start=1):
@@ -327,6 +606,7 @@ def evaluate_configuration(
             page_number=idx,
             page_image_path=sample.image_path,
             languages=list(config_spec.languages),
+            preserve_layout=sample.reference_structure is not None,
         )
         t0 = time.perf_counter()
         ocr_result = engine.process(request, preprocess=config_spec.preprocess)
@@ -338,23 +618,46 @@ def evaluate_configuration(
         if ocr_result.ocr_failed:
             failed_count += 1
 
-        metrics = compute_cer(sample.reference_text, ocr_result.ocr_text)
-        if metrics.exact_match:
-            exact_matches += 1
-        if metrics.empty_reference:
-            empty_ref_count += 1
-        else:
-            total_ref_cp += metrics.reference_length
-            total_edits += metrics.edit_distance
-            non_empty_cers.append(metrics.cer)
+        computed_metrics = compute_cer(sample.reference_text, ocr_result.ocr_text)
+        if sample.reference_status == "verified":
+            verified_count += 1
+            metrics: Optional[CerMetrics] = computed_metrics
+            provisional_metrics = None
+            if computed_metrics.exact_match:
+                exact_matches += 1
+            if computed_metrics.empty_reference:
+                empty_ref_count += 1
+            else:
+                total_ref_cp += computed_metrics.reference_length
+                total_edits += computed_metrics.edit_distance
+                non_empty_cers.append(computed_metrics.cer)
 
-            norm_ref = _collapse_whitespace(sample.reference_text)
-            norm_hyp = _collapse_whitespace(ocr_result.ocr_text)
-            if norm_ref:
-                total_norm_ref_cp += len(norm_ref)
-                total_norm_edits += levenshtein_edit_counts(
-                    norm_ref, norm_hyp
-                ).edit_distance
+                norm_ref = _collapse_whitespace(sample.reference_text)
+                norm_hyp = _collapse_whitespace(ocr_result.ocr_text)
+                if norm_ref:
+                    total_norm_ref_cp += len(norm_ref)
+                    total_norm_edits += levenshtein_edit_counts(
+                        norm_ref, norm_hyp
+                    ).edit_distance
+        else:
+            draft_count += 1
+            metrics = None
+            provisional_metrics = computed_metrics
+            if computed_metrics.exact_match:
+                provisional_exact_matches += 1
+            if not computed_metrics.empty_reference:
+                provisional_ref_cp += computed_metrics.reference_length
+                provisional_edits += computed_metrics.edit_distance
+                provisional_non_empty_cers.append(computed_metrics.cer)
+
+        structural_metrics = (
+            compute_structural_metrics(
+                sample.reference_structure,
+                ocr_result.structured_output,
+            )
+            if sample.reference_structure is not None
+            else None
+        )
 
         engine_scores.append(ocr_result.mean_engine_score)
         sample_results.append(
@@ -369,6 +672,9 @@ def evaluate_configuration(
                 ocr_failed=ocr_result.ocr_failed,
                 warnings=list(ocr_result.warnings),
                 error=ocr_result.error,
+                reference_status=sample.reference_status,
+                provisional_metrics=provisional_metrics,
+                structural_metrics=structural_metrics,
             )
         )
 
@@ -387,12 +693,40 @@ def evaluate_configuration(
         if total_norm_ref_cp > 0
         else None
     )
-    exact_rate = round(exact_matches / float(sample_count), 6) if sample_count else 0.0
+    exact_rate = (
+        round(exact_matches / float(verified_count), 6) if verified_count else None
+    )
+    provisional_micro_cer = (
+        round(provisional_edits / float(provisional_ref_cp), 6)
+        if provisional_ref_cp > 0
+        else None
+    )
+    provisional_macro_cer = (
+        round(
+            sum(provisional_non_empty_cers) / float(len(provisional_non_empty_cers)),
+            6,
+        )
+        if provisional_non_empty_cers
+        else None
+    )
+    provisional_exact_rate = (
+        round(provisional_exact_matches / float(draft_count), 6)
+        if draft_count
+        else None
+    )
     mean_score = (
         round(sum(engine_scores) / float(len(engine_scores)), 4)
         if engine_scores
         else 0.0
     )
+    verified_structural = [
+        result
+        for result in sample_results
+        if result.reference_status == "verified"
+    ]
+    draft_structural = [
+        result for result in sample_results if result.reference_status == "draft"
+    ]
 
     summary = ConfigurationEvaluationSummary(
         config_name=config_spec.name,
@@ -403,10 +737,18 @@ def evaluate_configuration(
         evaluated_non_empty_count=non_empty_count,
         empty_reference_count=empty_ref_count,
         failed_count=failed_count,
+        verified_reference_count=verified_count,
+        draft_reference_count=draft_count,
+        evaluated_draft_non_empty_count=len(provisional_non_empty_cers),
         micro_cer=micro_cer,
         macro_cer=macro_cer,
         micro_normalized_whitespace_cer=micro_norm_cer,
         exact_match_rate=exact_rate,
+        micro_provisional_cer=provisional_micro_cer,
+        macro_provisional_cer=provisional_macro_cer,
+        provisional_exact_match_rate=provisional_exact_rate,
+        structural_metrics=_structural_summary(verified_structural),
+        provisional_structural_metrics=_structural_summary(draft_structural),
         mean_engine_score=mean_score,
         total_duration_seconds=round(total_duration, 4),
         total_reference_codepoints=total_ref_cp,
@@ -422,7 +764,7 @@ def compare_configurations(
     *,
     tesseract_cmd: Optional[str] = None,
 ) -> EvaluationBenchmarkReport:
-    """Benchmark multiple OCR configurations against the same verified sample set."""
+    """Benchmark multiple OCR configurations against the same labeled sample set."""
     summaries: list[ConfigurationEvaluationSummary] = []
     detected_version = ""
     for spec in configs:

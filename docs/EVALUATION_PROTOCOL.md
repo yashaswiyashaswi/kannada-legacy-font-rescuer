@@ -29,6 +29,14 @@ Report metric definitions, denominator, exclusions, document split, and backend/
 - **Unsupported-encoding handling:** Measure correct abstention/explicit unsupported status and preservation of original text. Do not infer support from a font name or force an unknown encoding through a guessed mapping.
 - **Mixed legacy/Unicode handling:** Evaluate ordered spans containing legacy bytes, existing Unicode, English, numbers, punctuation, and whitespace. Measure converted-span correctness separately from unchanged-span preservation and boundary/order preservation.
 
+## OCR reference status and layout metrics
+
+- OCR manifest entries default to `reference_status: "draft"`. A filename such as `kannada_verified_output.txt` does not establish verification.
+- Mark an OCR reference `verified` only after manual comparison with the source image, recording non-empty `verified_by` and `verified_at` metadata. Only these references contribute to reported CER and exact-match accuracy; draft comparisons are reported separately as provisional.
+- Keep structural labels in a separate `reference_structure` object. Label table presence, table row/column counts, cell text at its expected row and column, and reading order only where those facts are available from reviewed annotations.
+- Report table-detection accuracy, row-count correctness, column-count correctness, cell-association accuracy, and reading-order correctness separately from CER. Do not infer structural correctness from recognized text or engine confidence.
+- The OCR CLI treats `--reference` as draft unless `--reference-status verified` is explicitly supplied with both `--verified-by` and `--verified-at`. Manifest entries use the same explicit status fields.
+
 ## Backend independence and interpretation
 
 The Open Kannada Python reference reader and Kannadi use related mapping data. Their agreement can be a regression or differential signal, but must not be represented as independent confirmation. The same applies to expected outputs derived from Kannadi in upstream fixtures. Independent accuracy claims require human-verified ground truth on document-disjoint data.

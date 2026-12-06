@@ -23,8 +23,11 @@ from backend.app.ocr import (
     ocr_page,
     ocr_selected_pages,
 )
+from backend.app.ocr.layout import PageLayoutAnalysis
 from backend.app.ocr.preprocessing import crop_region, load_page_image, preprocess_image
 from backend.app.ocr.tesseract_runner import (
+    OcrWord,
+    RawOcrOutput,
     TesseractRunner,
     clean_tesseract_text,
     summarize_word_confidences,
@@ -388,6 +391,109 @@ def test_default_ocr_preserves_original_and_explicit_preprocess_opt_in(tmp_path:
         assert rec_mock.call_args.args[0].mode == "L"
 
 
+@pytest.mark.parametrize(
+    ("config_value", "request_value", "expected_layout"),
+    [(False, True, True), (True, False, False), (True, None, True)],
+)
+def test_layout_preservation_request_override_and_word_retention(
+    tmp_path: Path,
+    config_value: bool,
+    request_value: bool | None,
+    expected_layout: bool,
+) -> None:
+    img_path = _create_dummy_png(tmp_path / "layout.png", size=(400, 300))
+    fake_exe = tmp_path / "tesseract.exe"
+    fake_exe.write_text("stub", encoding="utf-8")
+    cfg = TesseractOcrConfig(
+        tesseract_cmd=str(fake_exe),
+        preserve_layout=config_value,
+    )
+    runner = TesseractRunner(cfg)
+    word = OcrWord("ಕನ್ನಡ", [20, 30, 80, 55], 0.91, 1, 1, 1, 1)
+    raw_output = RawOcrOutput(
+        text="ಕನ್ನಡ",
+        mean_engine_score=0.91,
+        min_word_score=0.91,
+        max_word_score=0.91,
+        word_count=1,
+        low_confidence_word_count=0,
+        words=[word],
+    )
+    analysis = PageLayoutAnalysis(
+        layout_type="paragraph",
+        page_size=[400, 300],
+        outside_words=[word],
+    )
+
+    with (
+        patch.object(runner, "verify_installation", return_value="5.5.3"),
+        patch.object(runner, "recognize_image", return_value=raw_output),
+        patch(
+            "backend.app.ocr.engine.analyze_page_layout",
+            return_value=analysis,
+        ) as analyze_mock,
+    ):
+        result = TesseractOcrEngine(config=cfg, runner=runner).process(
+            OcrRequest(
+                document_id="layout-doc",
+                page_number=4,
+                page_image_path=str(img_path),
+                preserve_layout=request_value,
+            )
+        )
+
+    assert analyze_mock.called is expected_layout
+    assert result.document_id == "layout-doc"
+    assert result.page_number == 4
+    if expected_layout:
+        assert result.structured_output is not None
+        assert analyze_mock.call_args.args[1] == [word]
+        assert result.metadata["preserve_layout"] is True
+    else:
+        assert result.structured_output is None
+        assert "preserve_layout" not in result.metadata
+
+
+def test_layout_word_boxes_map_back_from_preprocessed_image(tmp_path: Path) -> None:
+    img_path = _create_dummy_png(tmp_path / "small.png", size=(100, 40))
+    fake_exe = tmp_path / "tesseract.exe"
+    fake_exe.write_text("stub", encoding="utf-8")
+    cfg = TesseractOcrConfig(tesseract_cmd=str(fake_exe), preserve_layout=True)
+    runner = TesseractRunner(cfg)
+    raw_output = RawOcrOutput(
+        text="English ಕನ್ನಡ",
+        mean_engine_score=0.9,
+        min_word_score=0.8,
+        max_word_score=1.0,
+        word_count=1,
+        low_confidence_word_count=0,
+        words=[OcrWord("ಕನ್ನಡ", [30, 30, 60, 60], 0.9)],
+    )
+
+    with (
+        patch.object(runner, "verify_installation", return_value="5.5.3"),
+        patch.object(runner, "recognize_image", return_value=raw_output),
+        patch(
+            "backend.app.ocr.engine.analyze_page_layout",
+            return_value=PageLayoutAnalysis(
+                layout_type="paragraph",
+                page_size=[100, 40],
+            ),
+        ) as analyze_mock,
+    ):
+        TesseractOcrEngine(config=cfg, runner=runner).process(
+            OcrRequest(
+                document_id="resized-layout",
+                page_number=1,
+                page_image_path=str(img_path),
+            ),
+            preprocess=True,
+        )
+
+    assert analyze_mock.call_args.args[0].size == (100, 40)
+    assert analyze_mock.call_args.args[1][0].bbox == [10, 10, 20, 20]
+
+
 def test_region_comparison_preserves_original_when_preprocessed_scores_higher(tmp_path: Path) -> None:
     """Region OCR with compare_preprocessing=True also preserves original per region."""
     img_path = _create_dummy_png(tmp_path / "regions.png", size=(400, 300))
@@ -655,12 +761,63 @@ def test_utf8_file_roundtrip_preserves_kannada_anusvara_and_zero_via_demo_output
     assert "metadata-must-not-be-written-to-output-file" not in loaded_text
 
 
+def test_demo_exports_layout_txt_json_and_html_as_utf8(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import demo_ocr
+
+    image_path = _create_dummy_png(tmp_path / "layout.png")
+    text_path = tmp_path / "layout.txt"
+    json_path = tmp_path / "layout.json"
+    html_path = tmp_path / "layout.html"
+    expected_text = "ಕನ್ನಡ | English"
+    result = OcrResult(
+        document_id="layout-export",
+        page_number=1,
+        ocr_text=expected_text,
+        mean_engine_score=0.9,
+        structured_output={
+            "document_id": "layout-export",
+            "tables": [{"rows": [{"cells": [{"text": "ಕನ್ನಡ"}]}]}],
+        },
+        html_output="<table><td>ಕನ್ನಡ</td></table>\n",
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "demo_ocr.py",
+            "--image",
+            str(image_path),
+            "--output",
+            str(text_path),
+            "--output-json",
+            str(json_path),
+            "--output-html",
+            str(html_path),
+        ],
+    )
+    with patch(
+        "backend.app.ocr.engine.TesseractOcrEngine.process",
+        return_value=result,
+    ) as process_mock:
+        exit_code = demo_ocr.main()
+
+    assert exit_code == 0
+    assert process_mock.call_args.args[0].preserve_layout is True
+    assert text_path.read_text(encoding="utf-8") == expected_text
+    assert "ಕನ್ನಡ" in json_path.read_text(encoding="utf-8")
+    assert "ಕನ್ನಡ" in html_path.read_text(encoding="utf-8")
+
+
 def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
     """Verify exact code-point CER calculation and reusable evaluation runner."""
     from backend.app.ocr.evaluation import (
+        EvaluationSample,
         OcrConfigurationSpec,
         compare_configurations,
         compute_cer,
+        compute_structural_metrics,
         levenshtein_edit_counts,
         load_evaluation_manifest,
     )
@@ -693,6 +850,7 @@ def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
     assert len(samples) == 1
     assert samples[0].image_path == str(img_path)
     assert samples[0].reference_text == "ಕನ್ನಡ OCR"
+    assert samples[0].reference_status == "draft"
 
     with patch(
         "backend.app.ocr.engine.TesseractOcrEngine.process",
@@ -710,7 +868,84 @@ def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
         )
 
     assert report.sample_count == 1
-    assert report.summaries[0].micro_cer == 0.0
-    assert report.summaries[0].exact_match_rate == 1.0
+    assert report.summaries[0].micro_cer is None
+    assert report.summaries[0].exact_match_rate is None
+    assert report.summaries[0].micro_provisional_cer == 0.0
+    assert report.summaries[0].provisional_exact_match_rate == 1.0
+
+    with pytest.raises(ValueError, match="verified_by and verified_at"):
+        EvaluationSample(
+            sample_id="unverified",
+            image_path=str(img_path),
+            reference_text="ಕನ್ನಡ OCR",
+            reference_status="verified",
+        )
+
+    verified_sample = EvaluationSample(
+        sample_id="reviewed",
+        image_path=str(img_path),
+        reference_text="ಕನ್ನಡ OCR",
+        reference_status="verified",
+        verified_by="reviewer",
+        verified_at="2026-12-01",
+    )
+    with patch(
+        "backend.app.ocr.engine.TesseractOcrEngine.process",
+        return_value=OcrResult(
+            document_id="reviewed",
+            page_number=1,
+            ocr_text="ಕನ್ನಡ OCR",
+            mean_engine_score=0.92,
+            engine_version="5.5.3",
+        ),
+    ):
+        verified_report = compare_configurations(
+            [verified_sample],
+            [OcrConfigurationSpec(name="verified", preprocess=False)],
+        )
+    verified_summary = verified_report.summaries[0]
+    assert verified_summary.verified_reference_count == 1
+    assert verified_summary.draft_reference_count == 0
+    assert verified_summary.micro_cer == 0.0
+    assert verified_summary.micro_provisional_cer is None
+
+
+def test_structural_evaluation_keeps_unlabeled_metrics_separate() -> None:
+    """Compare only explicitly annotated structure and cell associations."""
+    from backend.app.ocr.evaluation import compute_structural_metrics
+
+    metrics = compute_structural_metrics(
+        {
+            "tables": [
+                {
+                    "rows": [
+                        {"cells": ["ಅ", "ಆ"]},
+                        {"cells": ["ಇ", "ಈ"]},
+                    ]
+                }
+            ],
+            "reading_order": ["text", "table"],
+        },
+        {
+            "tables": [
+                {
+                    "rows": [
+                        {"cells": [{"text": "ಅ"}, {"text": "ಆ"}]},
+                        {"cells": [{"text": "ಈ"}, {"text": "ಇ"}]},
+                    ]
+                }
+            ],
+            "reading_order": [
+                {"block_type": "text"},
+                {"block_type": "table", "table_index": 0},
+            ],
+        },
+    )
+
+    assert metrics.table_detection_correct is True
+    assert metrics.row_count_correct is True
+    assert metrics.column_count_correct is True
+    assert metrics.cell_association_accuracy == 0.5
+    assert metrics.reading_order_correct is True
 
 

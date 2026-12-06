@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from typing import Sequence
+from typing import cast
 
 from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 from backend.app.ocr.config import OcrPreprocessingConfig
 from backend.app.ocr.exceptions import OcrInputError
+
 
 _MAX_IMAGE_DIMENSION_PX = 12000
 
@@ -134,8 +136,7 @@ def preprocess_image(
             working = working.convert("L")
         threshold = max(0, min(255, int(config.binarize_threshold)))
         working = working.point(
-            lambda px: 255 if px >= threshold else 0, mode="1"
-        ).convert("L")
+            lambda px: 255 if cast(int, px) >= threshold else 0, mode="L")
         applied_steps.append(f"binarize(threshold={threshold})")
 
     return working, applied_steps

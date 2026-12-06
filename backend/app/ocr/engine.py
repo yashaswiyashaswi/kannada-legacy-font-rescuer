@@ -9,12 +9,20 @@ from PIL import Image
 
 from backend.app.ocr.config import OcrPreprocessingConfig, TesseractOcrConfig
 from backend.app.ocr.exceptions import OcrConfigurationError, OcrError, OcrInputError
+from backend.app.ocr.layout import (
+    PageLayoutAnalysis,
+    analyze_page_layout,
+    layout_regions_to_html,
+    layout_to_dict,
+    layout_to_html,
+    layout_to_text,
+)
 from backend.app.ocr.preprocessing import (
     crop_region,
     load_page_image,
     preprocess_image,
 )
-from backend.app.ocr.tesseract_runner import RawOcrOutput, TesseractRunner
+from backend.app.ocr.tesseract_runner import OcrWord, RawOcrOutput, TesseractRunner
 from backend.app.schemas.ocr import OcrRequest, OcrResult
 
 _CONFIDENCE_DISCLAIMER = (
@@ -29,6 +37,61 @@ class _PassOutcome:
     selected_variant: str
     applied_steps: list[str]
     comparison: Optional[dict[str, Any]]
+    word_image_size: tuple[int, int]
+
+
+def _words_in_image_size(
+    words: Sequence[OcrWord],
+    source_size: tuple[int, int],
+    target_size: tuple[int, int],
+) -> list[OcrWord]:
+    """Map OCR word boxes back to the source image when preprocessing resized it."""
+    source_width, source_height = source_size
+    target_width, target_height = target_size
+    if source_size == target_size or source_width <= 0 or source_height <= 0:
+        return list(words)
+
+    scale_x = target_width / source_width
+    scale_y = target_height / source_height
+    return [
+        OcrWord(
+            text=word.text,
+            bbox=[
+                round(word.bbox[0] * scale_x),
+                round(word.bbox[1] * scale_y),
+                round(word.bbox[2] * scale_x),
+                round(word.bbox[3] * scale_y),
+            ],
+            conf=word.conf,
+            block_num=word.block_num,
+            par_num=word.par_num,
+            line_num=word.line_num,
+            word_num=word.word_num,
+        )
+        for word in words
+    ]
+
+
+def _layout_payload(
+    analysis: PageLayoutAnalysis,
+    *,
+    document_id: str,
+    page_number: int,
+    ocr_text: str,
+    engine_name: str,
+    engine_version: str,
+    confidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Build the structured page representation from layout analysis."""
+    return layout_to_dict(
+        analysis,
+        document_id=document_id,
+        page_number=page_number,
+        ocr_text=ocr_text,
+        engine_name=engine_name,
+        engine_version=engine_version,
+        confidence=confidence,
+    )
 
 
 def _select_comparison_output(
@@ -168,6 +231,9 @@ class TesseractOcrEngine:
                 selected_variant=variant,
                 applied_steps=steps if variant == "preprocessed" else [],
                 comparison=comparison,
+                word_image_size=(
+                    processed_img.size if variant == "preprocessed" else image.size
+                ),
             )
 
         if use_preprocess:
@@ -182,6 +248,7 @@ class TesseractOcrEngine:
                 selected_variant="preprocessed",
                 applied_steps=steps,
                 comparison=None,
+                word_image_size=processed_img.size,
             )
 
         out = self.runner.recognize_image(image, languages=languages, psm=psm)
@@ -190,6 +257,7 @@ class TesseractOcrEngine:
             selected_variant="original",
             applied_steps=[],
             comparison=None,
+            word_image_size=image.size,
         )
 
     def _build_confidence_metadata(self, outputs: Sequence[RawOcrOutput]) -> dict[str, Any]:
@@ -244,6 +312,7 @@ class TesseractOcrEngine:
         compare: bool,
         engine_version: str,
         request: OcrRequest,
+        preserve_layout: bool,
     ) -> OcrResult:
         warnings: list[str] = []
         if len(regions) == 0:
@@ -268,6 +337,8 @@ class TesseractOcrEngine:
         region_results: list[dict[str, Any]] = []
         outputs: list[RawOcrOutput] = []
         comparisons: list[dict[str, Any]] = []
+        layout_regions: list[dict[str, Any]] = []
+        layout_analyses: list[tuple[int, list[int], PageLayoutAnalysis]] = []
         assembled_parts: list[str] = []
 
         for idx, bbox in enumerate(regions):
@@ -297,20 +368,53 @@ class TesseractOcrEngine:
             )
             out = outcome.selected_output
             outputs.append(out)
-            if out.text:
-                assembled_parts.append(out.text)
+            region_text = out.text
+            layout_payload = None
+            if preserve_layout:
+                region_words = _words_in_image_size(
+                    out.words, outcome.word_image_size, cropped.size
+                )
+                layout_analysis = analyze_page_layout(cropped, region_words)
+                warnings.extend(layout_analysis.warnings)
+                if layout_analysis.tables:
+                    region_text = layout_to_text(layout_analysis) or out.text
+                region_confidence = self._build_confidence_metadata([out])
+                layout_payload = _layout_payload(
+                    layout_analysis,
+                    document_id=request.document_id,
+                    page_number=request.page_number,
+                    ocr_text=region_text,
+                    engine_name=self.engine_name,
+                    engine_version=engine_version,
+                    confidence=region_confidence,
+                )
+                layout_payload["raw_ocr_text"] = out.text
+                layout_payload["coordinate_space"] = "region_local"
+                layout_analyses.append((idx, clamped_bbox, layout_analysis))
+                layout_regions.append(
+                    {
+                        "region_index": idx,
+                        "bbox": clamped_bbox,
+                        "coordinate_space": "region_local",
+                        "layout": layout_payload,
+                    }
+                )
+            if region_text:
+                assembled_parts.append(region_text)
             self._append_quality_warnings(
-                warnings, out.text, out.mean_engine_score, f"region {idx}"
+                warnings, region_text, out.mean_engine_score, f"region {idx}"
             )
             region_entry: dict[str, Any] = {
                 "region_index": idx,
                 "bbox": clamped_bbox,
-                "text": out.text,
+                "text": region_text,
                 "engine_score": out.mean_engine_score,
                 "word_count": out.word_count,
                 "selected_variant": outcome.selected_variant,
                 "preprocessing_steps": outcome.applied_steps,
             }
+            if layout_payload is not None:
+                region_entry["layout"] = layout_payload
             region_results.append(region_entry)
             if outcome.comparison is not None:
                 comparisons.append({"region_index": idx, **outcome.comparison})
@@ -326,6 +430,44 @@ class TesseractOcrEngine:
         }
         if comparisons:
             metadata["preprocessing_comparison"] = comparisons
+        if preserve_layout:
+            metadata["preserve_layout"] = True
+            metadata["layout_regions"] = layout_regions
+
+        structured_output = None
+        html_output = None
+        if preserve_layout:
+            structured_output = {
+                "schema_version": 1,
+                "document_id": request.document_id,
+                "page_number": request.page_number,
+                "page_size": list(page_image.size),
+                "layout_type": "regions",
+                "ocr_text": "\n".join(assembled_parts),
+                "text_blocks": [],
+                "tables": [],
+                "regions": layout_regions,
+                "reading_order": [
+                    {
+                        "block_index": region["region_index"],
+                        "block_type": "region",
+                        "bbox": region["bbox"],
+                    }
+                    for region in layout_regions
+                ],
+                "warnings": list(warnings),
+                "metadata": {
+                    "languages": list(languages),
+                    "engine_name": self.engine_name,
+                    "engine_version": engine_version,
+                    "confidence": confidence_meta,
+                },
+            }
+            html_output = layout_regions_to_html(
+                layout_analyses,
+                document_id=request.document_id,
+                page_number=request.page_number,
+            )
 
         return OcrResult(
             document_id=request.document_id,
@@ -337,6 +479,8 @@ class TesseractOcrEngine:
             engine_version=engine_version,
             warnings=warnings,
             metadata=metadata,
+            structured_output=structured_output,
+            html_output=html_output,
         )
 
     def process(
@@ -355,6 +499,11 @@ class TesseractOcrEngine:
             if compare_preprocessing is None
             else compare_preprocessing
         )
+        preserve_layout = (
+            self.config.preserve_layout
+            if request.preserve_layout is None
+            else request.preserve_layout
+        )
 
         try:
             languages = self._validate_request(request)
@@ -370,6 +519,7 @@ class TesseractOcrEngine:
                     compare=compare,
                     engine_version=engine_version,
                     request=request,
+                    preserve_layout=preserve_layout,
                 )
 
             outcome = self._recognize_image(
@@ -381,10 +531,37 @@ class TesseractOcrEngine:
             )
             out = outcome.selected_output
             warnings: list[str] = []
-            self._append_quality_warnings(
-                warnings, out.text, out.mean_engine_score, f"page {request.page_number}"
-            )
             confidence_meta = self._build_confidence_metadata([out])
+            layout_analysis = None
+            structured_output = None
+            html_output = None
+            final_text = out.text
+            if preserve_layout:
+                layout_words = _words_in_image_size(
+                    out.words, outcome.word_image_size, page_image.size
+                )
+                layout_analysis = analyze_page_layout(page_image, layout_words)
+                warnings.extend(layout_analysis.warnings)
+                if layout_analysis.tables:
+                    final_text = layout_to_text(layout_analysis) or out.text
+                structured_output = _layout_payload(
+                    layout_analysis,
+                    document_id=request.document_id,
+                    page_number=request.page_number,
+                    ocr_text=final_text,
+                    engine_name=self.engine_name,
+                    engine_version=engine_version,
+                    confidence=confidence_meta,
+                )
+                structured_output["raw_ocr_text"] = out.text
+                html_output = layout_to_html(
+                    layout_analysis,
+                    document_id=request.document_id,
+                    page_number=request.page_number,
+                )
+            self._append_quality_warnings(
+                warnings, final_text, out.mean_engine_score, f"page {request.page_number}"
+            )
             metadata: dict[str, Any] = {
                 "languages": list(languages),
                 "mode": "full_page",
@@ -395,19 +572,25 @@ class TesseractOcrEngine:
                 "preprocessing_steps": outcome.applied_steps,
                 "confidence": confidence_meta,
             }
+            if preserve_layout and layout_analysis is not None:
+                metadata["preserve_layout"] = True
+                metadata["layout_type"] = layout_analysis.layout_type
+                metadata["table_count"] = len(layout_analysis.tables)
             if outcome.comparison is not None:
                 metadata["preprocessing_comparison"] = outcome.comparison
 
             return OcrResult(
                 document_id=request.document_id,
                 page_number=request.page_number,
-                ocr_text=out.text,
+                ocr_text=final_text,
                 region_results=None,
                 mean_engine_score=out.mean_engine_score,
                 engine_name=self.engine_name,
                 engine_version=engine_version,
                 warnings=warnings,
                 metadata=metadata,
+                structured_output=structured_output,
+                html_output=html_output,
             )
         except OcrError as exc:
             if self.config.raise_on_error:

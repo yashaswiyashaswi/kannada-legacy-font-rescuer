@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from io import TextIOWrapper
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -26,19 +27,19 @@ from backend.app.ocr.evaluation import (  # noqa: E402
 
 
 def _configure_utf8_stdout() -> None:
-    if hasattr(sys.stdout, "reconfigure"):
+    if isinstance(sys.stdout, TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
 
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Evaluate Tesseract OCR configurations against verified reference text."
+        description="Evaluate Tesseract OCR against verified or explicitly draft references."
     )
     parser.add_argument(
         "--manifest",
         type=str,
         default=None,
-        help="Path to JSON manifest listing evaluation samples and verified references.",
+        help="Path to JSON manifest listing samples with explicit draft/verified status.",
     )
     parser.add_argument(
         "--image",
@@ -50,7 +51,25 @@ def _parse_args() -> argparse.Namespace:
         "--reference",
         type=str,
         default=None,
-        help="Path to UTF-8 verified reference text file for --image.",
+        help="Path to UTF-8 reference text file for --image (draft by default).",
+    )
+    parser.add_argument(
+        "--reference-status",
+        choices=["draft", "verified"],
+        default="draft",
+        help="Status for --reference; verified references require reviewer and date.",
+    )
+    parser.add_argument(
+        "--verified-by",
+        type=str,
+        default="",
+        help="Reviewer name required when --reference-status=verified.",
+    )
+    parser.add_argument(
+        "--verified-at",
+        type=str,
+        default="",
+        help="Verification date required when --reference-status=verified.",
     )
     parser.add_argument(
         "--psm",
@@ -122,7 +141,10 @@ def main() -> int:
                 sample_id=Path(args.image).stem,
                 image_path=args.image,
                 reference_text=ref_text,
-                reference_provenance="cli_verified_reference",
+                reference_provenance="cli_reference_file",
+                reference_status=args.reference_status,
+                verified_by=args.verified_by,
+                verified_at=args.verified_at,
             )
         ]
     else:
@@ -140,10 +162,11 @@ def main() -> int:
         f"(Tesseract {report.engine_version})"
     )
     print(
-        "Note: mean_engine_score is raw Tesseract confidence, NOT verified character accuracy.\n"
+        "Note: draft-reference comparisons are provisional only. Verified CER requires "
+        "explicit verification metadata. Mean engine score is not character accuracy.\n"
     )
     header = (
-        f"{'Configuration':<34} | {'Micro CER':>9} | {'WS-Norm CER':>11} | "
+        f"{'Configuration':<34} | {'Verified CER':>12} | {'Draft CER':>9} | "
         f"{'Exact':>5} | {'RawScore':>8} | {'Time(s)':>7}"
     )
     print(header)
@@ -155,14 +178,19 @@ def main() -> int:
     )
     for s in sorted_summaries:
         cer_str = f"{s.micro_cer:.4f}" if s.micro_cer is not None else "N/A"
-        ws_cer_str = (
-            f"{s.micro_normalized_whitespace_cer:.4f}"
-            if s.micro_normalized_whitespace_cer is not None
+        provisional_str = (
+            f"{s.micro_provisional_cer:.4f}"
+            if s.micro_provisional_cer is not None
+            else "N/A"
+        )
+        exact_str = (
+            f"{s.exact_match_rate:.2f}"
+            if s.exact_match_rate is not None
             else "N/A"
         )
         print(
-            f"{s.config_name:<34} | {cer_str:>9} | {ws_cer_str:>11} | "
-            f"{s.exact_match_rate:>5.2f} | {s.mean_engine_score:>8.4f} | {s.total_duration_seconds:>7.2f}"
+            f"{s.config_name:<34} | {cer_str:>12} | {provisional_str:>9} | "
+            f"{exact_str:>5} | {s.mean_engine_score:>8.4f} | {s.total_duration_seconds:>7.2f}"
         )
 
     if args.output_json:
