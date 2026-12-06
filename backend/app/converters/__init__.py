@@ -28,11 +28,19 @@ from .candidate_selector import (
     SelectionOutcome,
     SelectionResult,
 )
+from .conversion_engine import (
+    BoundingBox,
+    ConversionEngine,
+    OrderedSpanInput,
+    OrderedSpanResult,
+    SpanConversionRequest,
+)
 from .encoding_detector import EncodingDetector
 from .font_registry import FontRegistry
 
 __all__ = (
     "AdvisoryRecommendations",
+    "BoundingBox",
     "CandidateGenerationConfig",
     "CandidateGenerationResult",
     "CandidateGenerator",
@@ -40,6 +48,7 @@ __all__ = (
     "CandidateScore",
     "CandidateScorer",
     "CandidateSelector",
+    "ConversionEngine",
     "DEFAULT_MAX_ATTEMPTS_PER_SPAN",
     "DiagnosticChannelState",
     "EncodingDetector",
@@ -50,10 +59,13 @@ __all__ = (
     "GenerationWarning",
     "HARD_MAX_ATTEMPTS_PER_SPAN",
     "MetricBreakdown",
+    "OrderedSpanInput",
+    "OrderedSpanResult",
     "ScoringConfig",
     "SelectionConfig",
     "SelectionOutcome",
     "SelectionResult",
     "SkippedAttempt",
+    "SpanConversionRequest",
     "SpanScoringResult",
 )

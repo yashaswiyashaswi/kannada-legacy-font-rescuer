@@ -102,7 +102,8 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-06 | Candidate generation | CE-06.5 passed independent static source review and the Git checkpoint is `c666e15e2264e4d79cec6e3189ea95a520de9cc8`. Historical verification passed 78 focused tests and 151 of 160 discovered tests, with 9 skips and 22 fixture records validated. |
 | CE-07 | Candidate scoring and selection | Implemented with provisional, uncalibrated scoring and selection thresholds. CE-07.3E and CE-07.5B.1–B.4 passed independent static source review. CE-07.5B.5 deterministic verification passed. |
 | CE-07.5C | Final combined independent static review | Approved. C.1 and C.2 documentation corrections accepted. |
-| CE-07.6 | Git checkpoint | Current operation on `feature/conversion-engine` |
-| CE-08 | Unified Conversion Engine | Not started. Requires separate authorization. |
-| CE-09 | Testing and benchmarking | Not started; follow `EVALUATION_PROTOCOL.md` |
+| CE-07.6 | Git checkpoint | Complete at `4eba05c65894f55e04247762556a0a101034b69a` |
+| CE-08 | Unified Conversion Engine | Span and ordered-span interfaces implemented and deterministically verified. Page integration still requires team approval. |
+| CE-08.6 | Git checkpoint | Current operation on `feature/conversion-engine` |
+| CE-09 | Testing and benchmarking | Not started. Requires separate authorization. Follow `EVALUATION_PROTOCOL.md`. |
 | CE-10 | Team integration | Not started; contract approval and collaborator acceptance remain unverified |

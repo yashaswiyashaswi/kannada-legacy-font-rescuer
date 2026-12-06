@@ -1,6 +1,6 @@
 # Conversion Engine Specification — Kannada Legacy-Font Rescuer
 
-> **Status Notice:** CE-01 through CE-06 are committed. The CE-07.3 scorer, CE-07.4 selector, and independently reviewed CE-07.5B.1–B.4 corrections are implemented. CE-07.5B.5 records deterministic verification. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation. Page-level contracts await team sign-off. Kannadi v0.2.0 remains blocked locally by Windows Application Control. ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review. Independent ground truth and Baraha-origin verification remain open.
+> **Status Notice:** CE-07.6 is checkpointed at `4eba05c65894f55e04247762556a0a101034b69a`. The CE-08 span and ordered-span facade is implemented, deterministically verified, and self-reviewed for the CE-08.6 Git checkpoint operation. CE-09 remains unstarted. Page-level contracts await team sign-off. Kannadi v0.2.0 remains blocked locally by Windows Application Control. ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review. Independent ground truth and Baraha-origin verification remain open.
 
 ---
 
@@ -142,7 +142,7 @@ Independent static source review approved CE-05.4; this approval is not a lingui
 
 ## 2.6 CE-07.3 / CE-07.3B / CE-07.3D Deterministic Candidate Scorer
 
-`backend/app/converters/candidate_scorer.py` implements pure, read-only, deterministic heuristic scoring over `CandidateGenerationResult` (`ScoringConfig`, `MetricBreakdown`, `CandidateScore`, `SpanScoringResult`, `CandidateScorer`, `DiagnosticChannelState`), preserving 1:1 candidate order, original text/normalization, and `score_is_calibrated = False`. Non-candidate dispositions return empty `candidate_scores` without converter execution. External validation callbacks remain deferred to CE-08/CE-10; broader linguistic and contextual residual heuristic refinement is deferred to CE-09. CE-07.3E independent static source review approved the scorer and its CE-07.3D safeguards (`12` focused tests passed with `0` final failures after earlier intermediate CE-07.3/CE-07.3B test-setup and post-base-chain fixes).
+`backend/app/converters/candidate_scorer.py` implements pure, read-only, deterministic heuristic scoring over `CandidateGenerationResult` (`ScoringConfig`, `MetricBreakdown`, `CandidateScore`, `SpanScoringResult`, `CandidateScorer`, `DiagnosticChannelState`), preserving 1:1 candidate order, original text/normalization, and `score_is_calibrated = False`. Non-candidate dispositions return empty `candidate_scores` without converter execution. External validation callbacks remain downstream of CE-08. Broader linguistic and contextual residual heuristic refinement is deferred to CE-09. CE-07.3E independent static source review approved the scorer and its CE-07.3D safeguards (`12` focused tests passed with `0` final failures after earlier intermediate CE-07.3/CE-07.3B test-setup and post-base-chain fixes).
 
 - **Provisional defaults, normalization and invariants.** `ScoringConfig` weights are `0.28` composition, `0.24` structural validity, `0.18` residual legacy, `0.12` adapter diagnostics, `0.08` length ratio, `0.06` content preservation, and `0.04` evidence consistency. These heuristic weights are uncalibrated. The configuration rejects booleans, non-numeric values, oversized integers, non-finite values, values outside `[0.0, 1.0]`, and sums differing from `1.0` beyond `1e-6`. The aggregate divides the weighted metric sum by the sum of applicable weights, excluding metrics whose value is `None`. It reports `applicable_weight_sum` as the applicable share of all configured weight. Both values use nine decimal places. A zero or rounded-zero applicable share yields a `0.0` score and leaves eligibility to the separate hard gates. `CandidateScore` checks diagnostic states against the retained converter result, and `SpanScoringResult` rechecks aggregate values, candidate order, and object identity against the original immutable generation result.
 - **Metric formulas & applicability:**
@@ -171,6 +171,40 @@ Independent static source review approved CE-05.4; this approval is not a lingui
 - **Verification history.** The initial CE-07.4 run recorded 9 selector and 12 scorer tests passing, with 172 passing and 9 skipped out of 181 discovered. The CE-07.5B.5 run and remaining CE-07 steps are recorded in the [evaluation protocol](EVALUATION_PROTOCOL.md#ce-075b5-deterministic-verification).
 
 ---
+
+## 2.8 CE-08 Unified Span Conversion
+
+Import `ConversionEngine`, `SpanConversionRequest`, `OrderedSpanInput`, `OrderedSpanResult`, and `BoundingBox` from `backend.app.converters`. The engine accepts a sequence of caller-owned `Converter` instances and keyword-only `generation_config`, `scoring_config`, and `selection_config`. These use the existing stage types and defaults. The caller initializes adapters explicitly and supplies a generation allowlist, which defaults to empty. ASCII2Unicode also requires explicit enablement at the adapter. The generator retains strict CP1252 checks and per-span call limits of eight by default and sixteen at most.
+
+`SpanConversionRequest(raw_text, font_metadata=None, encoding_hint=None, metadata_encoding_hint=None, converter_options=None)` is shallowly frozen. Keep nested input objects stable during execution. Changes made before the call are visible. Metadata and hints are borrowed for detection, while the generator validates and snapshots options for execution.
+
+```python
+from backend.app.converters import ConversionEngine, OrderedSpanInput, SpanConversionRequest
+
+engine = ConversionEngine()
+span = SpanConversionRequest("Catalogue 42\n")
+selection = engine.convert_span(span)
+ordered = engine.convert_spans((
+    OrderedSpanInput("heading", span, (10, 20, 120, 35)),
+    OrderedSpanInput("note", SpanConversionRequest("Already readable.")),
+))
+```
+
+The example uses the default empty registration and allowlist. `convert_span()` returns the actual `SelectionResult` for every disposition, including preservation and invalid text. `preserved_text` retains valid input verbatim. `selected_text` is present only for `SELECTED`. Nested scoring and generation results retain detection evidence, candidate identities, ranked groups, unsuccessful attempts, skips, diagnostics, warnings and advisories. Validation, OCR, and manual-review flags are recommendations for the caller.
+
+- A wrong request envelope raises `TypeError`. Structurally invalid options raise `ValueError` before text detection. A non-string value with valid options yields `INVALID_INPUT`, and malformed font metadata or hints follow the detector's existing routing. Invalid stage configuration and unregistered allowlist IDs raise `ValueError`. Unexpected internal exceptions propagate, while the generator retains its existing containment of ordinary adapter failures.
+- `convert_spans()` accepts a tuple of `OrderedSpanInput` and returns an ordered tuple of `OrderedSpanResult(span_id, selection, bbox)`. An empty tuple returns an empty tuple. Input and result envelopes validate their fields at construction. Batch preflight rechecks all input envelopes and rejects blank or exact duplicate IDs. Valid IDs are preserved exactly.
+- `BoundingBox` is a tuple of four built-in integers or finite floats, excluding booleans. A box is optional. The engine preserves coordinate values, types and order. The caller owns geometric validity, page units and coordinate conventions.
+- Before the first conversion call, batch preflight validates and snapshots all options through `CandidateGenerator.validate_and_snapshot_options()`. Normal generation uses the same method. This covers structural option errors and registered converter IDs. Adapter-specific option semantics are checked during attempts.
+- Dispatch is sequential and non-transactional. Each span has an independent attempt budget. An unexpected exception stops dispatch and propagates, with earlier adapter calls possibly already executed. There is no partial successful batch return. The caller retains original metadata using the span ID and owns span boundaries, separators, final routing and page assembly. The facade performs no PDF parsing, OCR, external validation, or database access.
+
+### Remaining limitations and deferred work
+
+- **CE-09 technical work.** Harden adapter identity and capability descriptor handling, strengthen independently constructed `FailedAttempt` consistency and public contract checks, and evaluate detector and scorer robustness. Measure residual legacy glyph false positives and false negatives, Kannada structural heuristic limits, and diagnostic evidence coverage. Establish reproducible benchmarks and calibration against suitable ground truth. Outputs from correlated converters provide correlated evidence.
+- **External and deployment constraints.** Windows Application Control blocks native Kannadi locally. KLE can normalize output to NFC and omit entries without per-glyph diagnostics. ASCII2Unicode remains optional and subject to GPL-3.0-or-later deployment review.
+- **Evidence and team dependencies.** Independent Kannada linguistic ground truth and Baraha-origin verification remain outstanding. Six fixture records await human review and zero are independently accuracy-eligible. Preliminary page-level integration contracts still require team approval.
+
+See [CE-08 deterministic verification](EVALUATION_PROTOCOL.md#ce-08-deterministic-verification) for executed checks and counts.
 
 ## 3. Proposed Internal Pipeline
 

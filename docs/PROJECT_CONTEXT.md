@@ -9,9 +9,9 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Repository:** `https://github.com/yashaswiyashaswi/kannada-legacy-font-rescuer` (creation completed; collaborator invitations sent, acceptance not yet verified).
 - **Shared Integration Branch:** `develop` (created and pushed to `origin/develop`; `main` holds the initial commit).
 - **Current Working Branch:** `feature/conversion-engine` (created from the shared foundation).
-- **Project Phase:** **Milestone 2 — Phase 5 (Legacy Conversion; adapters, CE-05 detection, CE-06 candidate generation, CE-07.3 scorer, and CE-07.4 selector implemented)**.
-- **Previous Git checkpoint:** CE-06 bounded text-span candidate generation committed on `feature/conversion-engine` (`c666e15e2264e4d79cec6e3189ea95a520de9cc8`). CE-07.3E independently approved the scorer, and the CE-07.4 selector and CE-07.5B.1–B.4 corrections are implemented.
-- **Current Conversion Engine Task:** CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation.
+- **Project Phase:** **Milestone 2 — Phase 5 (Legacy Conversion)** with the CE-08 single-span and ordered-span facade implemented.
+- **Previous Git checkpoint:** CE-07.6 committed deterministic scoring, selection, and the reviewed corrections on `feature/conversion-engine` (`4eba05c65894f55e04247762556a0a101034b69a`).
+- **Current Conversion Engine Task:** CE-08.3A through CE-08.5 implemented, deterministically verified, and self-reviewed the unified span facade and ordered-span processing. CE-08.6 is the current Git checkpoint operation.
 - **Foundation Commit:** `3c450d4f8ad3104be4cd7b1f370061b72a135399`.
 - **Primary Coding Agent:** Codex leads development on `feature/conversion-engine` following earlier handoffs from GitHub Copilot and Antigravity.
 - **Completed So Far:**
@@ -36,7 +36,8 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **CE-07.3 / CE-07.3B / CE-07.3D / CE-07.3E Deterministic Candidate Scorer:** Added `backend/app/converters/candidate_scorer.py` (`ScoringConfig`, `MetricBreakdown`, `CandidateScore`, `SpanScoringResult`, `CandidateScorer`, `DiagnosticChannelState`) and `backend/tests/test_candidate_scorer.py`, exported from `backend/app/converters/__init__.py`. Computes pure, uncalibrated 9-decimal heuristic scores over `CandidateGenerationResult` with normalized applicable-weight scoring (rounded zero `applicable_weight_sum` forces `0.0` score), non-`None` `adapter_diagnostics: float` invariant (`0.0` when both channels unavailable), oversized-int rejection, Latin/combining-mark bilingual handling (`NUDI_B`, `KAN_ENG`), conservative contextual residual rules, chain-aware Kannada structural checks, linear-time positional heuristics, coalesced interval coverage, ordered CR/LF checks, and cross-contract invariants. Earlier intermediate CE-07.3/CE-07.3B runs surfaced test-setup routing issues and a repeated post-base sign chain bug that were fixed; CE-07.3E independent static review approved the scorer. Broader linguistic and contextual residual heuristic refinement is deferred to CE-09.
 - **CE-07.4 Deterministic Candidate Selector:** Added `backend/app/converters/candidate_selector.py` (`SelectionOutcome`, `SelectionConfig`, `AdvisoryRecommendations`, `CandidateGroup`, `SelectionResult`, `CandidateSelector`) and `backend/tests/test_candidate_selector.py`, exported from `backend/app/converters/__init__.py`. Maps all seven CE-06 dispositions to ten outcomes with verbatim `preserved_text`, partitions eligible vs ineligible candidates without discarding shared-text ineligible items, groups eligible items by exact code-point `recovered_text` (`group_score = max`), ranks deterministically without agreement bonuses, abstains on `< 0.72` threshold, `< 0.08` margin, or exact distinct-output ties even at `0.0` margin, and preserves all group provenance plus group-wide review flags across non-representative members without promoting informational warnings to manual review (`9/9` focused selector tests passed; `12/12` focused scorer tests passed; `181` deterministic tests discovered: `172` passed, `9` opt-in integrations skipped, `0` failures).
 - **CE-07.5B checkpoint:** The selector rejects a top group without positive applicable weight, requires all selected-group informational warnings, deduplicates rendered warning references per candidate and code, and validates the original ineligible candidate identity sequence. The combined focused run passed 29 tests. Full deterministic discovery ran 189 tests with 180 passes and 9 opt-in skips. See the [evaluation protocol](EVALUATION_PROTOCOL.md#ce-075b5-deterministic-verification).
-- **Next task after the checkpoint:** CE-08 unified conversion integration requires separate authorization and has not started. Page-level contract approval, GPL-3.0-or-later deployment review, Baraha-origin verification, and independent ground truth remain open. Windows Application Control blocks native Kannadi CLI integration locally.
+- **CE-08 interface and verification.** `ConversionEngine` returns the existing selection result for single spans and preserves caller order and metadata boundaries in batches. Batch option preflight uses the generator's public validator. The focused engine and validator run passed 15 tests, and full discovery passed 195 of 204 tests with 9 expected integration skips. [API, ownership, and limits](CONVERSION_ENGINE.md#28-ce-08-unified-span-conversion)
+- **Next task after the checkpoint:** CE-09 testing, robustness, and benchmarking require separate authorization. Page-level contract approval, GPL-3.0-or-later deployment review, Baraha-origin verification, and independent ground truth remain open. Windows Application Control blocks native Kannadi CLI integration locally.
 - **Pending Verification / Approval:**
   - Team approval of the preliminary module contracts.
   - Collaborator invitation acceptance.
@@ -46,7 +47,7 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
   - Independent ground-truth collection, authentic encoding-origin evidence, linguistic verification, and usage-rights review remain outstanding; development-fixture approval does not establish evaluation readiness.
 - **What Does NOT Exist Yet:**
   - **Zero** installed external project dependencies.
-  - Kannadi CLI integration and the unified page-level Conversion Engine remain pending. CE-05 produces encoding hints, CE-06 generates unranked text-span candidates, and CE-07 scores and selects those candidates at the span level. ASCII2Unicode is experimental and requires explicit enablement.
+  - Native Kannadi CLI integration and page-level orchestration remain pending. CE-08 composes the existing stages for single and ordered spans, while ASCII2Unicode remains experimental and requires explicit enablement.
   - No FastAPI app, React app, PDF inspection, database, OCR, or RAG implementation.
   - No project evaluation dataset, human-verified ground-truth set, or AI model weights have been added. The small development fixture manifest is not an evaluation dataset. Pinned KLE conformance files remain external and are not independent project ground truth.
 
@@ -57,11 +58,11 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Assigned Module:** **Conversion Engine** (`backend/app/converters/`).
 - **Current Working Branch:** `feature/conversion-engine`.
 - **Immediate Next Step:**
-  1. Finalize CE-07.6 on `feature/conversion-engine` under the checkpoint authorization.
+  1. Finalize CE-08.6 on `feature/conversion-engine` under the checkpoint authorization.
   2. Keep the Open Kannada Python reference distinct from Kannadi CLI provenance and do not claim independent accuracy from converter agreement.
   3. Independent evaluation readiness remains open; no human-verified fixture or independent accuracy-eligible case exists.
 - **Later Conversion Engine Steps:**
-  1. Carry the implemented text-span adapter and CE-07 contracts into the unified engine at CE-08.
+  1. Evaluate the unified span engine's robustness and heuristic quality under CE-09 when separately authorized.
   2. Review and finalize preliminary module integration contracts in [docs/ARCHITECTURE.md](ARCHITECTURE.md) and [docs/CONVERSION_ENGINE.md](CONVERSION_ENGINE.md) with teammates.
   3. Coordinate with Phase 1 (Dataset Collection) so redistributable test fixtures (`data/samples/`) and verified ground truth (`data/ground_truth/`) or local private test PDFs (`data/private/`) are available to evaluate and calibrate thresholds.
 

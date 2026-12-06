@@ -333,7 +333,7 @@ class CandidateGenerator:
         metadata_encoding_hint: object = None,
         converter_options: Mapping[str, Mapping[str, object]] | None = None,
     ) -> CandidateGenerationResult:
-        snapshotted_options = self._validate_and_snapshot_options(converter_options)
+        snapshotted_options = self.validate_and_snapshot_options(converter_options)
         detection = self._detector.detect(
             raw_text,
             font_metadata=font_metadata,
@@ -593,10 +593,11 @@ class CandidateGenerator:
             skipped_attempts=tuple(skipped),
         )
 
-    def _validate_and_snapshot_options(
+    def validate_and_snapshot_options(
         self,
         converter_options: Mapping[str, Mapping[str, object]] | None,
     ) -> Mapping[str, Mapping[str, object]]:
+        """Validate option structure and snapshot nested options without running adapters."""
         if converter_options is None:
             return {}
         if not isinstance(converter_options, Mapping):

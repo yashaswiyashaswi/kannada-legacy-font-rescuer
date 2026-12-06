@@ -137,4 +137,19 @@ $env:ASCII2UNICODE_INTEGRATION_TESTS = '0'
 - The validator accepted 22 schema-v1 records. It reported 16 runnable development fixtures, 5 reference-only records, 1 record requiring owner approval, 6 records pending human review, and 0 accuracy-eligible records. External converter integrations and gated fixture execution were excluded from this run.
 - The virtual environment's Python ran in-memory `compile(source, filename, "exec")` on five CE-07 Python files, including the converter package exports. Strict UTF-8 decoding and a line-by-line trailing-whitespace check passed for all 12 modified and untracked CE-07 files. `git diff --check` exited successfully and emitted Git's LF-to-CRLF warnings for tracked files. The untracked scorer and selector files and their tests were checked directly.
 
-These tests verify software behavior. Scorer weights, scores, and selector thresholds remain provisional and uncalibrated. Missing diagnostics and identical outputs from related backends provide no independent evidence of linguistic accuracy. KLE may normalize syllables to NFC or omit glyphs without per-glyph diagnostics. ASCII2Unicode remains optional, explicitly enabled, and subject to GPL-3.0-or-later deployment review. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation.
+These tests verify software behavior. Scorer weights, scores, and selector thresholds remain provisional and uncalibrated. Missing diagnostics and identical outputs from related backends provide no independent evidence of linguistic accuracy. KLE may normalize syllables to NFC or omit glyphs without per-glyph diagnostics. ASCII2Unicode remains optional, explicitly enabled, and subject to GPL-3.0-or-later deployment review. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 was checkpointed at `4eba05c65894f55e04247762556a0a101034b69a`.
+
+### CE-08 deterministic verification
+
+The existing project virtual environment ran the following checks. The focused suite uses fake adapters and the real generation, scoring, and selection stages.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest backend.tests.test_conversion_engine backend.tests.test_candidate_generator.CandidateGeneratorTests.test_public_option_preflight_reuses_generation_validation
+.\.venv\Scripts\python.exe -B -m unittest backend.tests.test_candidate_scorer backend.tests.test_candidate_selector
+$env:KLE_INTEGRATION_TESTS = '0'
+$env:ASCII2UNICODE_INTEGRATION_TESTS = '0'
+.\.venv\Scripts\python.exe -B -m unittest discover -s backend/tests
+.\.venv\Scripts\python.exe -B scripts\validate_conversion_fixtures.py
+```
+
+The new focused tests passed 15 of 15, and the scorer and selector regressions passed 29 of 29. Full discovery ran 204 tests with 195 passes, 9 expected opt-in skips, 0 failures, and 0 errors. Negative-path tests emitted expected synthetic adapter exceptions and diagnostic warnings. Fixture validation accepted 22 records: 16 runnable, 5 reference-only, and 1 gated. Six records await human review and zero are independently accuracy-eligible. No gated fixtures or external converters ran. CE-09 evaluation and calibration remain unstarted.

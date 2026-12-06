@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-The previous Git checkpoint was CE-06 (`c666e15e2264e4d79cec6e3189ea95a520de9cc8`). The CE-07 scorer, selector, reviewed CE-07.5B.1–B.4 corrections, and CE-07.5B.5 verification are included in the CE-07 checkpoint. CE-07.5C final independent static review is approved, including the accepted C.1 and C.2 documentation corrections. CE-07.6 is the current Git checkpoint operation. Independent linguistic evaluation still requires human-verified ground truth.
+The previous Git checkpoint was CE-07.6 (`4eba05c65894f55e04247762556a0a101034b69a`). The CE-08 facade, ordered batches, deterministic verification, and self-review are complete for the CE-08.6 checkpoint operation. CE-09 remains unstarted. Independent linguistic evaluation still requires human-verified ground truth.
 
 ---
 
@@ -55,8 +55,11 @@ The previous Git checkpoint was CE-06 (`c666e15e2264e4d79cec6e3189ea95a520de9cc8
 | CE-07.5B.1–B.4 | Targeted selector corrections | Approved by independent static review | Zero-evidence rejection, required informational warning reasons, per-candidate warning-reference deduplication, and ineligible candidate identity ordering. |
 | CE-07.5B.5 | Documentation and deterministic verification | Executed | 29 focused passed. Full discovery ran 189 tests with 180 passes, 9 skips, 0 failures and 0 errors. The fixture validator confirmed 22 records and zero accuracy-eligible records. |
 | CE-07.5C | Final combined independent static review | Approved | C.1 and C.2 documentation corrections accepted. |
-| CE-07.6 | Git checkpoint | Current operation | Authorized for `origin/feature/conversion-engine`. |
-| CE-08 | Unified Conversion Engine | Not Started | Requires separate authorization. Preserve provenance, diagnostics, raw text, and ordered span contracts. |
+| CE-07.6 | Git checkpoint | Complete | `4eba05c65894f55e04247762556a0a101034b69a` |
+| CE-08.1–CE-08.2 | Read-only design and refinement | Approved | Span facade first, then ordered processing with shared preflight. |
+| CE-08.3A–CE-08.3B | Unified Conversion Engine | Implemented | Single-span and ordered-span APIs reuse the existing stages and preserve full provenance. |
+| CE-08.4–CE-08.5 | Verification, self-review and documentation | Complete | 15 focused engine and validator tests passed. Full discovery passed 195 of 204 tests with 9 opt-in integration skips. |
+| CE-08.6 | Git checkpoint | Current operation | Authorized for `origin/feature/conversion-engine`. |
 | CE-09 | Testing and benchmarking | Not Started | Follow `docs/EVALUATION_PROTOCOL.md`; require independent human-verified ground truth for accuracy. Deferred defensive improvements from CE-06 review: (1) `FailedAttempt.error` consistency with retained `ConverterResult.error`; (2) defensive handling of mutable or exception-raising backend identity/capability properties; (3) additional malformed public-result construction tests |
 | CE-10 | Team integration | Not Started | Contract approval and collaborator participation remain unverified |
 
@@ -76,7 +79,7 @@ The previous Git checkpoint was CE-06 (`c666e15e2264e4d79cec6e3189ea95a520de9cc8
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-06 committed. CE-07 span scoring and selection are implemented. CE-07.5C approved and CE-07.6 is the current Git checkpoint. Native Kannadi remains blocked. GPL review, independent ground truth, Baraha-origin verification, and team contract approval remain open. |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-08 span and ordered-span facade verified. CE-08.6 checkpoint is the current operation. Native Kannadi remains blocked. GPL review, independent ground truth, Baraha-origin verification, and team contract approval remain open. |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 

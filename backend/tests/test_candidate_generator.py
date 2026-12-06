@@ -347,6 +347,26 @@ class CandidateGeneratorTests(unittest.TestCase):
         self.assertEqual(GenerationDisposition.NO_CANDIDATES_GENERATED, rejected_res.disposition)
         self.assertEqual("unsupported_option", rejected_res.failed_attempts[0].error.code)
 
+    def test_public_option_preflight_reuses_generation_validation(self) -> None:
+        fake = FakeSpanConverter("fake-a")
+        generator = CandidateGenerator((fake,))
+        self.assertEqual(generator.validate_and_snapshot_options(None), {})
+        options = {"fake-a": {"nested": {"values": ["initial"]}}}
+        snapshot = generator.validate_and_snapshot_options(options)
+        options["fake-a"]["nested"]["values"].append("changed")
+        self.assertEqual(snapshot["fake-a"]["nested"]["values"], ("initial",))
+        with self.assertRaises(TypeError):
+            snapshot["fake-a"]["nested"]["values"] = ()
+        for invalid in ({"unknown": {}}, {"fake-a": {1: True}}, {"fake-a": {"value": object()}}):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError) as preflight:
+                    generator.validate_and_snapshot_options(invalid)
+                with self.assertRaises(ValueError) as generation:
+                    generator.generate(None, converter_options=invalid)
+                self.assertEqual(str(preflight.exception), str(generation.exception))
+        self.assertEqual(fake.requests, [])
+        self.assertEqual(fake.initialize_calls, 0)
+
     def test_deterministic_ordering_and_duplicate_output_provenance(self) -> None:
         warn1 = AdapterWarning("w1", "Backend 1 note", WarningScope.BACKEND_CAPABILITY)
         warn2 = AdapterWarning("w2", "Backend 2 note", WarningScope.BACKEND_CAPABILITY)
