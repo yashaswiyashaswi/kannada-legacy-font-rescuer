@@ -321,7 +321,9 @@ class ASCII2UnicodeAdapterTests(unittest.TestCase):
         self.assertEqual(adapter_module.PINNED_REVISION, result.backend_revision)
         self.assertTrue(result.integrity_verified)
         self.assertIn(("timeout_seconds", 5.0), result.effective_options)
-        self.assertTrue(any(item.code == "ascii2unicode_terminal_crlf_removed" for item in result.warnings))
+        terminal_warning = next(item for item in result.warnings if item.code == "ascii2unicode_terminal_crlf_removed")
+        self.assertEqual(WarningScope.INPUT_OBSERVATION, terminal_warning.scope)
+        self.assertIn("from backend stdout", terminal_warning.message)
         self.assertFalse(Path(captured["cwd"]).exists())
 
     def test_process_runner_passes_shell_false_binary_pipes_timeout_and_private_cwd(self) -> None:

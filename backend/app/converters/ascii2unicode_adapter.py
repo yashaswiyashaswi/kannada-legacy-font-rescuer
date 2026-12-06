@@ -468,7 +468,7 @@ class ASCII2UnicodeAdapter:
             warnings.append(
                 AdapterWarning(
                     f"ascii2unicode_terminal_{line_ending_name}_removed",
-                    f"Removed exactly one terminal {line_ending_name.upper()} emitted by the CLI.",
+                    f"Removed exactly one terminal {line_ending_name.upper()} from backend stdout under the adapter policy.",
                     WarningScope.INPUT_OBSERVATION,
                 )
             )

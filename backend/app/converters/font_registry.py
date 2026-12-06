@@ -135,11 +135,14 @@ class FontRegistry:
             )
 
         if "unicode" in normalized:
+            explicit_unicode = normalized == "arialunicodems" or (
+                "unicode" in tokens and "nonunicode" not in normalized
+            )
             return self._result(
                 font_name,
                 normalized,
-                FontMatchStatus.EXCLUDED_UNICODE,
-                "unicode_font_name",
+                FontMatchStatus.EXCLUDED_UNICODE if explicit_unicode else FontMatchStatus.UNKNOWN,
+                "unicode_font_name" if explicit_unicode else "ambiguous_unicode_font_marker",
                 subset_prefix=subset_prefix,
                 subset_prefix_status=prefix_status,
             )

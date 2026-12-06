@@ -114,6 +114,8 @@ class FontRegistryTests(unittest.TestCase):
             "KanEngagement-Regular",
             "KanEngagement Bold",
             "KanEngPraja",
+            "CustomNonunicodeFont",
+            "NudiAksharNonunicode",
         ):
             with self.subTest(name=unrelated):
                 self.assertEqual(FontMatchStatus.UNKNOWN, self.registry.lookup(unrelated).status)

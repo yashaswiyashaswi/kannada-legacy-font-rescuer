@@ -17,6 +17,14 @@ class EncodingDetectorTests(unittest.TestCase):
         self.ascii = ASCII2UnicodeAdapter()
         self.detector = EncodingDetector(converters=(self.kle, self.ascii))
 
+    def test_non_ascii_hints_are_not_folded_into_supported_aliases(self) -> None:
+        for hint in ("nudi\u2603", "\u212aanEng", "baraha\u2603"):
+            with self.subTest(hint=hint):
+                result = self.detector.detect("legacy", encoding_hint=hint)
+                self.assertIs(result.outcome, DetectionOutcome.UNCERTAIN)
+                self.assertIn("malformed_or_unrecognized_metadata", result.reason_codes)
+                self.assertFalse(result.candidates)
+
     def test_empty_and_whitespace_are_preserved_exactly(self) -> None:
         for text in ("", " \t\r\n"):
             with self.subTest(text=repr(text)):

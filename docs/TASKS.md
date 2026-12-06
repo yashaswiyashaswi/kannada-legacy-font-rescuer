@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-The previous Git checkpoint was CE-07.6 (`4eba05c65894f55e04247762556a0a101034b69a`). The CE-08 facade, ordered batches, deterministic verification, and self-review are complete for the CE-08.6 checkpoint operation. CE-09 remains unstarted. Independent linguistic evaluation still requires human-verified ground truth.
+The previous Git checkpoint was CE-08.6 (`cdf3969ef492e999d4317c79226fbe9a6ff631df`). CE-09 robustness, benchmark verification, and review protocols are complete for the CE-09.8 checkpoint operation. CE-10 remains unstarted. Independent linguistic evaluation still requires human-verified ground truth.
 
 ---
 
@@ -59,8 +59,10 @@ The previous Git checkpoint was CE-07.6 (`4eba05c65894f55e04247762556a0a101034b6
 | CE-08.1–CE-08.2 | Read-only design and refinement | Approved | Span facade first, then ordered processing with shared preflight. |
 | CE-08.3A–CE-08.3B | Unified Conversion Engine | Implemented | Single-span and ordered-span APIs reuse the existing stages and preserve full provenance. |
 | CE-08.4–CE-08.5 | Verification, self-review and documentation | Complete | 15 focused engine and validator tests passed. Full discovery passed 195 of 204 tests with 9 opt-in integration skips. |
-| CE-08.6 | Git checkpoint | Current operation | Authorized for `origin/feature/conversion-engine`. |
-| CE-09 | Testing and benchmarking | Not Started | Follow `docs/EVALUATION_PROTOCOL.md`; require independent human-verified ground truth for accuracy. Deferred defensive improvements from CE-06 review: (1) `FailedAttempt.error` consistency with retained `ConverterResult.error`; (2) defensive handling of mutable or exception-raising backend identity/capability properties; (3) additional malformed public-result construction tests |
+| CE-08.6 | Git checkpoint | Complete | `cdf3969ef492e999d4317c79226fbe9a6ff631df` |
+| CE-09.1–CE-09.4 | Robustness audit and corrections | Verified | Descriptor, retained-error, skip, diagnostic, and routing regressions covered. |
+| CE-09.5–CE-09.7 | Benchmark, evidence protocols, and verification | Complete | Development benchmark executed. Independent metrics unavailable with zero eligible records. See `docs/EVALUATION_PROTOCOL.md`. |
+| CE-09.8 | Documentation and Git checkpoint | Current operation | Authorized for `origin/feature/conversion-engine`. |
 | CE-10 | Team integration | Not Started | Contract approval and collaborator participation remain unverified |
 
 ---
@@ -79,7 +81,7 @@ The previous Git checkpoint was CE-07.6 (`4eba05c65894f55e04247762556a0a101034b6
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-08 span and ordered-span facade verified. CE-08.6 checkpoint is the current operation. Native Kannadi remains blocked. GPL review, independent ground truth, Baraha-origin verification, and team contract approval remain open. |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-09 software verified for checkpoint. Native Kannadi remains blocked. GPL review, independent ground truth, Baraha-origin verification, and team contract approval remain open. |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 

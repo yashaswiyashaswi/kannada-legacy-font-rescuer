@@ -126,7 +126,13 @@ This log records architectural decisions, environmental constraints, repository 
 
 - **Decision.** `ConversionEngine.convert_span()` composes the generator, scorer, and selector and returns their existing `SelectionResult`. `convert_spans()` validates all envelopes and snapshots all options before sequential dispatch through the same facade.
 - **Rationale.** The shared generator validator prevents structural option errors in later spans from causing earlier adapter calls. Caller-owned adapters, existing configuration, result identity, and advisory semantics remain intact. The ordered path preserves boundaries and coordinates while leaving page assembly with the orchestrator.
-- **Status.** CE-08 implementation, deterministic verification, and self-review are complete for the CE-08.6 checkpoint operation. Adapter-descriptor hardening and stronger public-result consistency checks remain CE-09 work. [Implemented contract](CONVERSION_ENGINE.md#28-ce-08-unified-span-conversion)
+- **Status.** CE-08 was checkpointed at `cdf3969ef492e999d4317c79226fbe9a6ff631df`. CE-09 hardens descriptor and result consistency underneath the existing facade. [Implemented contract](CONVERSION_ENGINE.md#28-ce-08-unified-span-conversion)
+
+## Decision 18 — Separate Software Behavior From Independent Evaluation (CE-09)
+
+- **Decision.** Keep adapter routing anchored to a validated registration snapshot and use structured skips or failures when runtime descriptors disagree. Benchmark software behavior using fake adapters and treat independent predictions as a separate measurement against explicitly eligible references.
+- **Rationale.** Registration evidence can become stale before or during a call, and synthetic or correlated outputs cannot establish linguistic accuracy. The benchmark reports missing evidence and zero denominators explicitly.
+- **Status.** Implementation and verification are ready for the CE-09.8 checkpoint. Independent Kannada ground truth, calibration, deployment review, and team contract approval remain outstanding. [Evaluation protocol](EVALUATION_PROTOCOL.md#ce-09-benchmark-and-evidence-rules)
 
 ---
 

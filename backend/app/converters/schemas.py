@@ -353,17 +353,17 @@ class ConverterResult:
                 if position is not None and position.end is not None and position.end > len(self.recovered_text or ""):
                     raise ValueError("malformed-output diagnostic exceeds recovered output")
 
-        if (
-            self.status in _SUCCESS_STATUSES
-            and self.original_text
-            and self.recovered_text == ""
-            and not any(
-                diagnostic.kind is AdapterDiagnosticKind.EMPTY_OUTPUT_FOR_NONEMPTY_INPUT
-                and diagnostic.source is DiagnosticSource.ADAPTER
-                for diagnostic in self.adapter_diagnostics
-            )
-        ):
+        empty_output_reported = any(
+            diagnostic.kind is AdapterDiagnosticKind.EMPTY_OUTPUT_FOR_NONEMPTY_INPUT
+            for diagnostic in self.adapter_diagnostics
+        )
+        empty_output_observed = (
+            self.status in _SUCCESS_STATUSES and bool(self.original_text) and self.recovered_text == ""
+        )
+        if empty_output_observed and not empty_output_reported:
             raise ValueError("non-empty input with empty output requires an explicit diagnostic")
+        if empty_output_reported and not empty_output_observed:
+            raise ValueError("empty-output diagnostic conflicts with the conversion result")
 
 
 _SUCCESS_STATUSES = frozenset(

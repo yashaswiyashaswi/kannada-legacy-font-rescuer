@@ -498,6 +498,25 @@ class CandidateScorerTests(unittest.TestCase):
         self.assertIn("inconsistent_adapter_diagnostics", score.ineligibility_reasons)
         self.assertIn("diagnostic_cp1252_denominator_unavailable", score.review_flags)
 
+    def test_empty_output_diagnostic_cannot_penalize_nonempty_recovery(self) -> None:
+        diagnostic = AdapterDiagnostic(
+            kind=AdapterDiagnosticKind.EMPTY_OUTPUT_FOR_NONEMPTY_INPUT,
+            source=DiagnosticSource.ADAPTER,
+        )
+        with self.assertRaisesRegex(ValueError, "empty.output"):
+            _make_converter_result(
+                converter_id="conv-a", encoding=CanonicalEncoding.NUDI,
+                original_text="legacy", recovered_text="ಕನ್ನಡ", adapter_diagnostics=(diagnostic,),
+            )
+
+    def test_kannada_and_telugu_signs_keep_separate_structural_evidence(self) -> None:
+        scorer = CandidateScorer()
+        kannada = scorer.score(_generate_one("legacy", "\u0cbfಕ")).candidate_scores[0]
+        telugu = scorer.score(_generate_one("legacy", "\u0c3fಕ")).candidate_scores[0]
+        self.assertIn("orphan_dependent_vowel_sign", kannada.ineligibility_reasons)
+        self.assertNotIn("orphan_dependent_vowel_sign", telugu.ineligibility_reasons)
+        self.assertIn("unsupported_mixed_script_output", telugu.review_flags)
+
     def test_valid_kannada_composed_decomposed_conjuncts_joiners_and_invalid_chains(self) -> None:
         scorer = CandidateScorer()
         valid_samples = [

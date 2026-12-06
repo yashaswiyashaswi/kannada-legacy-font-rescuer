@@ -104,6 +104,7 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-07.5C | Final combined independent static review | Approved. C.1 and C.2 documentation corrections accepted. |
 | CE-07.6 | Git checkpoint | Complete at `4eba05c65894f55e04247762556a0a101034b69a` |
 | CE-08 | Unified Conversion Engine | Span and ordered-span interfaces implemented and deterministically verified. Page integration still requires team approval. |
-| CE-08.6 | Git checkpoint | Current operation on `feature/conversion-engine` |
-| CE-09 | Testing and benchmarking | Not started. Requires separate authorization. Follow `EVALUATION_PROTOCOL.md`. |
+| CE-08.6 | Git checkpoint | Complete at `cdf3969ef492e999d4317c79226fbe9a6ff631df` |
+| CE-09 | Robustness, testing and benchmarking | Software verified. Independent accuracy and calibration await reviewed evidence. |
+| CE-09.8 | Git checkpoint | Current operation on `feature/conversion-engine` |
 | CE-10 | Team integration | Not started; contract approval and collaborator acceptance remain unverified |

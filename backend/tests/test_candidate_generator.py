@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import unittest
+from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest import mock
@@ -19,6 +20,7 @@ from backend.app.converters.candidate_generator import (
     GeneratedCandidate,
     GenerationDisposition,
     HARD_MAX_ATTEMPTS_PER_SPAN,
+    SkippedAttempt,
 )
 from backend.app.converters.encoding_detector import DetectionOutcome, EncodingDetector
 from backend.app.converters.schemas import (
@@ -114,6 +116,109 @@ def _use_protocol(converter: Converter) -> InitializationStatus:
 
 
 class CandidateGeneratorTests(unittest.TestCase):
+    def test_registration_rejects_raising_and_malformed_descriptors(self) -> None:
+        class BrokenIdentity(FakeSpanConverter):
+            def __getattribute__(self, name):
+                if name == "backend_revision":
+                    raise RuntimeError("revision read failed")
+                return super().__getattribute__(name)
+
+        for name, value in (("backend_version", 1), ("supported_encodings", frozenset({"nudi"}))):
+            with self.subTest(name=name):
+                fake = FakeSpanConverter("bad")
+                setattr(fake, name, value)
+                with self.assertRaises(ValueError):
+                    CandidateGenerator((fake,))
+                self.assertEqual(fake.requests, [])
+        fake = BrokenIdentity("broken")
+        with self.assertRaises(ValueError):
+            CandidateGenerator((fake,))
+
+    def test_runtime_descriptor_drift_and_read_errors_skip_without_spending_budget(self) -> None:
+        class SwitchableCapabilities(FakeSpanConverter):
+            broken = False
+
+            def __getattribute__(self, name):
+                if name == "supported_encodings" and self.broken:
+                    raise RuntimeError("capabilities read failed")
+                return super().__getattribute__(name)
+
+        drift = FakeSpanConverter("drift")
+        broken = SwitchableCapabilities("broken")
+        good = FakeSpanConverter("good")
+        generator = CandidateGenerator(
+            (drift, broken, good),
+            config=CandidateGenerationConfig(frozenset({"drift", "broken", "good"}), 1),
+        )
+        drift.converter_id = "good"
+        drift.supported_encodings = frozenset()
+        broken.broken = True
+        result = generator.generate("LegacyA", font_metadata="Nudi 01 e")
+        self.assertEqual([item.converter_id for item in result.candidates], ["good"])
+        self.assertEqual(
+            [(item.converter_id, item.reason_code) for item in result.skipped_attempts],
+            [("drift", "adapter_descriptor_changed"), ("broken", "invalid_adapter_descriptor")],
+        )
+        self.assertEqual(drift.requests, [])
+        self.assertEqual(broken.requests, [])
+        self.assertEqual(len(good.requests), 1)
+
+    def test_descriptor_mutation_during_attempt_rejects_response_and_spends_budget(self) -> None:
+        def change_identity(converter, request):
+            result = reference.convert(request)
+            converter.backend_revision = "changed"
+            return result
+
+        reference = FakeSpanConverter("changing")
+        changing = FakeSpanConverter("changing", response_factory=change_identity)
+        next_converter = FakeSpanConverter("next")
+        generator = CandidateGenerator(
+            (changing, next_converter),
+            config=CandidateGenerationConfig(frozenset({"changing", "next"}), 1),
+        )
+        result = generator.generate("LegacyA", font_metadata="Nudi 01 e")
+        self.assertEqual(result.candidates, ())
+        self.assertEqual(result.failed_attempts[0].error.code, "adapter_descriptor_changed")
+        self.assertEqual(result.skipped_attempts[0].reason_code, "attempt_budget_exceeded")
+        self.assertEqual(next_converter.requests, [])
+
+    def test_failed_attempt_requires_consistent_retained_error(self) -> None:
+        fake = FakeSpanConverter("fake")
+        response = fake.convert(ConverterRequest("LegacyA", "nudi"))
+        error = ConversionError("failed", "adapter failed")
+        failure = replace(
+            response, status=AdapterConversionStatus.CONVERSION_FAILED, recovered_text=None, error=error
+        )
+        with self.assertRaisesRegex(ValueError, "error"):
+            FailedAttempt("fake", CanonicalEncoding.NUDI, ConversionError("other", "other"), failure)
+
+    def test_registration_and_dispatch_do_not_swallow_control_flow_exceptions(self) -> None:
+        class Interrupted(FakeSpanConverter):
+            interrupted = False
+
+            def __getattribute__(self, name):
+                if name == "supported_encodings" and self.interrupted:
+                    raise KeyboardInterrupt
+                return super().__getattribute__(name)
+
+        fake = Interrupted("fake")
+        generator = CandidateGenerator(
+            (fake,), config=CandidateGenerationConfig(frozenset({"fake"}))
+        )
+        fake.interrupted = True
+        with self.assertRaises(KeyboardInterrupt):
+            CandidateGenerator((fake,))
+        with self.assertRaises(KeyboardInterrupt):
+            generator.generate("LegacyA", font_metadata="Nudi 01 e")
+        self.assertEqual(fake.requests, [])
+
+    def test_non_routed_generation_results_cannot_contain_converter_skips(self) -> None:
+        generator = CandidateGenerator()
+        skip = SkippedAttempt("fake", CanonicalEncoding.NUDI, "unavailable", "Unrelated attempt")
+        for original, message in ((None, "attempts"), ("English", "skip"), ("caf\u00e9", "skip")):
+            with self.subTest(original=original), self.assertRaisesRegex(ValueError, message):
+                replace(generator.generate(original), skipped_attempts=(skip,))
+
     def test_protocol_and_defaults(self) -> None:
         self.assertEqual(8, DEFAULT_MAX_ATTEMPTS_PER_SPAN)
         self.assertEqual(16, HARD_MAX_ATTEMPTS_PER_SPAN)

@@ -7,7 +7,7 @@ An intelligent Kannada document recovery system that converts legacy-encoded, co
 
 > **Current Phase:** Milestone 2 — Phase 5 (Legacy Conversion) on `feature/conversion-engine`.
 >
-> CE-07 is checkpointed at `4eba05c65894f55e04247762556a0a101034b69a`. CE-08 implements `ConversionEngine` for single spans and ordered batches of caller-supplied spans. Implementation, deterministic verification, and self-review are complete for the CE-08.6 Git checkpoint operation. CE-09 requires separate authorization. Scoring weights, scores, and selection thresholds remain provisional and uncalibrated. Independent accuracy evaluation and page-level orchestration remain pending. Kannadi CLI v0.2.0 remains blocked locally by Windows Application Control, and ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review.
+> CE-08 is checkpointed at `cdf3969ef492e999d4317c79226fbe9a6ff631df`. CE-09 hardens the conversion contracts and provides a reproducible benchmark for software behavior and separate independent evaluation. CE-09.8 is the current checkpoint operation. CE-10 remains unstarted. Scoring weights, scores, and selection thresholds remain provisional and uncalibrated. Independent accuracy evaluation and page-level orchestration remain pending. Kannadi CLI v0.2.0 remains blocked locally by Windows Application Control, and ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review.
 
 ---
 

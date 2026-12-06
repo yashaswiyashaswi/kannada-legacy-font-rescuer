@@ -179,8 +179,11 @@ class EncodingDetector:
         capabilities: list[BackendCapability] = []
         seen_ids: set[str] = set()
         for converter in converters:
-            converter_id = getattr(converter, "converter_id", None)
-            supported = getattr(converter, "supported_encodings", None)
+            try:
+                converter_id = getattr(converter, "converter_id", None)
+                supported = getattr(converter, "supported_encodings", None)
+            except Exception as exc:
+                raise ValueError("could not read converter capabilities") from exc
             if not isinstance(converter_id, str) or not converter_id:
                 raise ValueError("converter capabilities require a non-empty converter_id")
             if converter_id in seen_ids:
@@ -461,7 +464,7 @@ class EncodingDetector:
     def _parse_hint(value: object) -> tuple[CanonicalEncoding | None, bool]:
         if isinstance(value, CanonicalEncoding):
             return value, False
-        if not isinstance(value, str):
+        if not isinstance(value, str) or not value.isascii():
             return None, True
         normalized = "".join(
             character
@@ -472,7 +475,7 @@ class EncodingDetector:
 
     @staticmethod
     def _is_baraha_alias(value: object) -> bool:
-        return isinstance(value, str) and "".join(
+        return isinstance(value, str) and value.isascii() and "".join(
             character.lower() for character in value if character.isascii() and character.isalnum()
         ) == "baraha"
 

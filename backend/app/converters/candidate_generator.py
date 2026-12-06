@@ -135,6 +135,8 @@ class FailedAttempt:
                 or self.result.error is None
             ):
                 raise ValueError("retained failure ConverterResult conflicts with attempt identity or encoding")
+            if self.error != self.result.error:
+                raise ValueError("attempt error must match the retained ConverterResult error")
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,6 +234,10 @@ class CandidateGenerationResult:
                 raise ValueError("generation disposition conflicts with detection outcome")
             if self.disposition is not GenerationDisposition.NO_CANDIDATES_GENERATED and self.failed_attempts:
                 raise ValueError("non-candidate dispositions cannot record failed conversion attempts")
+            if self.skipped_attempts and self.disposition not in (
+                GenerationDisposition.NO_CANDIDATES_GENERATED, GenerationDisposition.ABSTAINED_UNCERTAIN
+            ):
+                raise ValueError("disposition cannot record skipped converter attempts")
 
         detected_encodings = {candidate.encoding for candidate in self.detection.candidates}
         for candidate in self.candidates:
@@ -259,6 +265,48 @@ def _contains_unsupported_option_value(value: object) -> bool:
     return False
 
 
+@dataclass(frozen=True, slots=True)
+class _AdapterDescriptor:
+    converter_id: str
+    backend_version: str | None
+    backend_revision: str | None
+    supported_encodings: frozenset[CanonicalEncoding]
+
+    @classmethod
+    def read(cls, converter: Converter) -> _AdapterDescriptor:
+        try:
+            converter_id = converter.converter_id
+            version = converter.backend_version
+            revision = converter.backend_revision
+            encodings = converter.supported_encodings
+        except Exception as exc:
+            raise ValueError("could not read converter descriptor") from exc
+        if not isinstance(converter_id, str) or not converter_id:
+            raise ValueError("converter_id must be a non-empty string")
+        if version is not None and not isinstance(version, str):
+            raise ValueError(f"converter {converter_id!r} backend_version must be a string or None")
+        if revision is not None and not isinstance(revision, str):
+            raise ValueError(f"converter {converter_id!r} backend_revision must be a string or None")
+        if not isinstance(encodings, (set, frozenset)) or any(
+            not isinstance(encoding, CanonicalEncoding) for encoding in encodings
+        ):
+            raise ValueError(f"invalid supported_encodings for {converter_id!r}")
+        return cls(converter_id, version, revision, frozenset(encodings))
+
+    def check(self, converter: Converter) -> ConversionError | None:
+        try:
+            current = self.read(converter)
+        except ValueError as exc:
+            cause = type(exc.__cause__).__name__ if exc.__cause__ is not None else None
+            return ConversionError("invalid_adapter_descriptor", str(exc), cause)
+        if current != self:
+            return ConversionError(
+                "adapter_descriptor_changed",
+                f"Converter {self.converter_id!r} changed its registered identity or capabilities.",
+            )
+        return None
+
+
 class CandidateGenerator:
     """Generates unranked span conversion candidates over explicitly initialized converters."""
 
@@ -279,24 +327,17 @@ class CandidateGenerator:
             raise ValueError("converters must be a sequence of Converter instances")
 
         registered: list[Converter] = []
+        descriptors: list[_AdapterDescriptor] = []
         by_id: dict[str, Converter] = {}
         for converter in converters:
-            converter_id = getattr(converter, "converter_id", None)
-            if not isinstance(converter_id, str) or not converter_id:
-                raise ValueError("converters must expose a non-empty string converter_id")
+            descriptor = _AdapterDescriptor.read(converter)
+            converter_id = descriptor.converter_id
             if converter_id in by_id:
                 raise ValueError(f"duplicate converter_id registered: {converter_id!r}")
-            for attribute in ("backend_version", "backend_revision", "supported_encodings", "initialization_result"):
-                try:
-                    inspect.getattr_static(converter, attribute)
-                except AttributeError as exc:
-                    raise ValueError(f"converter {converter_id!r} missing required attribute {attribute!r}") from exc
-            backend_version = converter.backend_version
-            backend_revision = converter.backend_revision
-            if backend_version is not None and not isinstance(backend_version, str):
-                raise ValueError(f"converter {converter_id!r} backend_version must be a string or None")
-            if backend_revision is not None and not isinstance(backend_revision, str):
-                raise ValueError(f"converter {converter_id!r} backend_revision must be a string or None")
+            try:
+                inspect.getattr_static(converter, "initialization_result")
+            except AttributeError as exc:
+                raise ValueError(f"converter {converter_id!r} missing initialization_result") from exc
             for method_name in ("initialize", "convert"):
                 try:
                     method = inspect.getattr_static(converter, method_name)
@@ -305,6 +346,7 @@ class CandidateGenerator:
                 if not callable(method) and not callable(getattr(converter, method_name, None)):
                     raise ValueError(f"converter {converter_id!r} must implement initialize() and convert()")
             registered.append(converter)
+            descriptors.append(descriptor)
             by_id[converter_id] = converter
 
         unknown_allowlist = sorted(resolved_config.enabled_converter_ids.difference(by_id))
@@ -312,9 +354,10 @@ class CandidateGenerator:
             raise ValueError(f"unknown converter IDs in enabled_converter_ids: {', '.join(unknown_allowlist)}")
 
         self._converters = tuple(registered)
+        self._descriptors = tuple(descriptors)
         self._converters_by_id = MappingProxyType(by_id)
         self._config = resolved_config
-        self._detector = EncodingDetector(converters=self._converters)
+        self._detector = EncodingDetector(converters=self._descriptors)
 
     @property
     def config(self) -> CandidateGenerationConfig:
@@ -421,9 +464,9 @@ class CandidateGenerator:
         ordered_candidates = sorted(detection.candidates, key=lambda item: _LAYOUT_ORDER[item.encoding])
         for candidate in ordered_candidates:
             supporting_converters = [
-                converter
-                for converter in self._converters
-                if candidate.encoding in converter.supported_encodings
+                (converter, descriptor)
+                for converter, descriptor in zip(self._converters, self._descriptors, strict=True)
+                if candidate.encoding in descriptor.supported_encodings
             ]
             if not supporting_converters:
                 skipped.append(
@@ -436,8 +479,8 @@ class CandidateGenerator:
                 )
                 continue
 
-            for converter in supporting_converters:
-                converter_id = converter.converter_id
+            for converter, descriptor in supporting_converters:
+                converter_id = descriptor.converter_id
                 if converter_id not in self._config.enabled_converter_ids:
                     skipped.append(
                         SkippedAttempt(
@@ -481,10 +524,20 @@ class CandidateGenerator:
                     )
                     continue
 
+                descriptor_error = descriptor.check(converter)
+                if descriptor_error is not None:
+                    skipped.append(
+                        SkippedAttempt(
+                            converter_id, candidate.encoding, descriptor_error.code,
+                            descriptor_error.message, init_result.status, init_result.error,
+                        )
+                    )
+                    continue
+
                 if (
                     init_result.converter_id != converter_id
-                    or init_result.backend_version != converter.backend_version
-                    or init_result.backend_revision != converter.backend_revision
+                    or init_result.backend_version != descriptor.backend_version
+                    or init_result.backend_revision != descriptor.backend_revision
                 ):
                     skipped.append(
                         SkippedAttempt(
@@ -556,6 +609,7 @@ class CandidateGenerator:
                 conversion_calls += 1
                 self._execute_attempt(
                     converter=converter,
+                    descriptor=descriptor,
                     encoding=candidate.encoding,
                     original_text=original_text,
                     initialization_snapshot=init_result,
@@ -624,6 +678,7 @@ class CandidateGenerator:
     def _execute_attempt(
         *,
         converter: Converter,
+        descriptor: _AdapterDescriptor,
         encoding: CanonicalEncoding,
         original_text: str,
         initialization_snapshot: InitializationResult,
@@ -631,7 +686,7 @@ class CandidateGenerator:
         generated: list[GeneratedCandidate],
         failed: list[FailedAttempt],
     ) -> None:
-        converter_id = converter.converter_id
+        converter_id = descriptor.converter_id
         try:
             response = converter.convert(request)
         except Exception as exc:
@@ -647,6 +702,11 @@ class CandidateGenerator:
                     ),
                 )
             )
+            return
+
+        descriptor_error = descriptor.check(converter)
+        if descriptor_error is not None:
+            failed.append(FailedAttempt(converter_id, encoding, descriptor_error))
             return
 
         if not isinstance(response, ConverterResult):
