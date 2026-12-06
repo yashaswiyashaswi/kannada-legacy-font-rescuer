@@ -74,7 +74,7 @@ This log records architectural decisions, environmental constraints, repository 
 
 - **Decision:** Treat Kannadi CLI and the Open Kannada Python reference as distinct backends with explicit provenance. Do not count their agreement as independent verification. `clean` means only that the reference reader reported no unknown glyphs or malformed ranges; it does not establish linguistically correct Kannada.
 - **Rationale:** The Python reference uses related mapping data and algorithmic assumptions. Conformance outputs sourced from Kannadi are useful for regression, but independent accuracy claims require human-verified Unicode ground truth from document-disjoint evaluation data.
-- **Status:** Adopted for feasibility reporting and future evaluation. Production adapters and an evaluation dataset remain unimplemented.
+- **Status:** Adopted for feasibility reporting and future evaluation. The KLE reference adapter and disabled-by-default experimental ASCII2Unicode Nudi adapter are implemented; neither establishes independent accuracy. An evaluation dataset remains unimplemented.
 
 ## Decision 11 — Fixture Provenance, Use Approval, and Human Verification
 

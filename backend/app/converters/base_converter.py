@@ -15,7 +15,8 @@ from .schemas import (
 class Converter(Protocol):
     """Explicitly initialized backend for one legacy text span.
 
-    Implementations must not load or execute external code from ``convert``.
+    Implementations must not initialize or load external code implicitly from
+    ``convert``. Conversion may invoke a backend verified during initialization.
     Callers initialize explicitly and pass a selected encoding on every request.
     """
 

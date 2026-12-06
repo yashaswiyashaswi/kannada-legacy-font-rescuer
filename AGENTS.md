@@ -85,7 +85,7 @@ Agents operating in this workspace must respect the verified environment baselin
 | :--- | :--- | :--- |
 | PDF Inspection Engine | `backend/app/inspection/` | Planned (unimplemented) |
 | Page Classification Engine | `backend/app/classification/` | Planned (unimplemented) |
-| Conversion Engine (**Current Developer**) | `backend/app/converters/` | Assigned / Planned (unimplemented) |
+| Conversion Engine (**Current Developer**) | `backend/app/converters/` | Adapter-level KLE and optional ASCII2Unicode implementations; page-level engine unimplemented |
 | Kannada Validation Engine | `backend/app/validation/` | Planned (unimplemented) |
 | OCR Fallback Engine | `backend/app/ocr/` | Planned (unimplemented) |
 | Vision-Language Verification | `backend/app/verification/` | Planned (unimplemented) |

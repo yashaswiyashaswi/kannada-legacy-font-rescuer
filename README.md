@@ -7,7 +7,7 @@ An intelligent Kannada document recovery system that converts legacy-encoded, co
 
 > **Current Phase:** Milestone 2 — Phase 5 (Legacy Conversion) on `feature/conversion-engine`.
 >
-> CE-03.1 design, CE-03.2 adapter implementation, and CE-03.3A audit are complete. CE-03.3B final verification passed: deterministic discovery ran 73 tests (68 passed, 5 integration tests skipped), and integration-enabled discovery passed all 73. The pinned KLE adapter reports execution/diagnostic states only; this is not Kannadi CLI integration, independent linguistic accuracy, or a complete page-level Conversion Engine. CE-04 ASCII2Unicode adapter work is next and has not started. No external dependencies were installed.
+> CE-03.1 through CE-03.3B and CE-04.1 through CE-04.3 are complete. CE-04 implemented and verified an optional, disabled-by-default ASCII2Unicode Nudi adapter using an externally configured pinned bundle; CE-04.3 completed the targeted independent review corrections. The adapter reports execution/diagnostic availability only; this is not Kannadi CLI integration, independent linguistic accuracy, or a complete page-level Conversion Engine. GPL-3.0-or-later deployment review remains outstanding; no converter source is bundled or downloaded. CE-05 has not started. No external Python dependencies were installed.
 
 ---
 

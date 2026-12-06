@@ -3,7 +3,6 @@
 
 import argparse
 import base64
-import hashlib
 import importlib.util
 import json
 import os
@@ -14,30 +13,21 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
-UPSTREAM_REPOSITORY = "https://github.com/aravindavk/ascii2unicode"
-PINNED_REVISION = "6d53b9bae48c089bb9e5776b01c55b505005841f"
-RAW_PREFIX = (
-    "https://raw.githubusercontent.com/aravindavk/ascii2unicode/"
-    f"{PINNED_REVISION}/"
+from backend.app.converters.ascii2unicode_integrity import (
+    PINNED_REVISION,
+    RAW_PREFIX,
+    UPSTREAM_REPOSITORY,
+    IntegrityVerificationError,
+    git_blob_sha1,
+    sha256,
+    verify_ascii2unicode_bundle,
 )
-PINNED_FILES = {
-    "knconverter": {
-        "size_bytes": 17534,
-        "git_blob_sha1": "76fbca7310ebfe935245fb0c93cfabc335f2aa09",
-        "sha256": "94bb8421e0e3179ff2a51e11880dca4baace8f28aecb06914b6dc0d661834a7d",
-    },
-    "COPYING": {
-        "size_bytes": 783,
-        "git_blob_sha1": "dac6c108346c618faa145dbc1b09fb422fddc4f8",
-        "sha256": "0dbaf6215e42f9f8ecd230b6f6897bf445cae20e6aeb29ef8fa038317ea0c472",
-    },
-    "README.md": {
-        "size_bytes": 921,
-        "git_blob_sha1": "38f843fce3dbcd4d330b61f87d9db5e95b08d58e",
-        "sha256": "e8e519a2e4b3d590ecef5b5fcdfba404485bee722a524f2c22e2a9f9ff4aead6",
-    },
-}
+
+
 KLE_REVISION = "bcbf7d9c74b900498c5856691a61f32feaf23b71"
 KLE_MANIFEST_SHA256 = "40ac42d1c28dd0ef5da950c4e995e2abfd6d725abe43ad9c2696280b0a170b43"
 KLE_PATHS = frozenset(
@@ -68,20 +58,10 @@ KLE_PATHS = frozenset(
     }
 )
 PROCESS_TIMEOUT_SECONDS = 5.0
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 
 class FeasibilityError(Exception):
     """Raised for invalid configuration or unverified external inputs."""
-
-
-def sha256(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def git_blob_sha1(data):
-    header = f"blob {len(data)}\0".encode("ascii")
-    return hashlib.sha1(header + data).hexdigest()
 
 
 def is_within(path, parent):
@@ -129,31 +109,20 @@ def validate_results_path(value):
 
 
 def verify_ascii2unicode(root):
-    verified = {}
-    for relative, expected in PINNED_FILES.items():
-        candidate = root / relative
-        if candidate.is_symlink() or not candidate.is_file():
-            raise FeasibilityError(f"required regular file is missing: {relative}")
-        path = candidate.resolve(strict=True)
-        if path.parent != root:
-            raise FeasibilityError(f"external source path escapes bundle root: {relative}")
-        data = path.read_bytes()
-        actual = {
-            "size_bytes": len(data),
-            "git_blob_sha1": git_blob_sha1(data),
-            "sha256": sha256(data),
-        }
-        if actual != expected:
-            raise FeasibilityError(
-                f"pinned integrity mismatch for {relative}: "
-                f"expected {expected}, got {actual}"
-            )
-        verified[relative] = {
-            **actual,
-            "source_url": RAW_PREFIX + relative,
+    try:
+        bundle = verify_ascii2unicode_bundle(root)
+    except IntegrityVerificationError as error:
+        raise FeasibilityError(str(error)) from error
+    return {
+        record.path: {
+            "size_bytes": record.size_bytes,
+            "git_blob_sha1": record.git_blob_sha1,
+            "sha256": record.sha256,
+            "source_url": RAW_PREFIX + record.path,
             "status": "verified",
         }
-    return verified
+        for record in bundle.records
+    }
 
 
 def verify_kle(root):

@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-Last updated: CE-03.3B final verification and Git checkpoint on `feature/conversion-engine`. CE-04 ASCII2Unicode adapter is next and has not started. No human-verified ground truth has been approved.
+Last updated: CE-04.3 targeted review corrections and Git checkpoint on `feature/conversion-engine`. CE-05 has not started. No human-verified ground truth has been approved.
 
 ---
 
@@ -44,7 +44,10 @@ Last updated: CE-03.3B final verification and Git checkpoint on `feature/convers
 | CE-03.2 | Common adapter schemas, Protocol, KLE integrity verifier/adapter, tests, and documentation | Implemented; verification complete | No page-level engine or accuracy claim |
 | CE-03.3A | Production converter code audit, corrections and verification | Completed | Corrected schema invariants, loader cleanup, and status documentation |
 | CE-03.3B | Final verification and Git checkpoint | Completed | Deterministic discovery: 73 discovered, 68 passed, 5 integration tests skipped; integration-enabled discovery: 73 passed, 0 skipped |
-| CE-04 | ASCII2Unicode adapter | Next; Not Started | Requires CE-02B evidence and GPL-3.0-or-later licensing/deployment review |
+| CE-04 | ASCII2Unicode adapter | Implemented; verification complete | Optional experimental, disabled by default; GPL-3.0-or-later deployment review remains open |
+| CE-04.1 | Read-only adapter design | Completed | Approved design; canonical Nudi only and no Baraha-origin coverage claim |
+| CE-04.2 | Adapter implementation and verification | Completed | CE-04.3 targeted corrections verified: 103 deterministic passed / 9 integration skipped; authorized combined suite 112 passed; no independent accuracy claim |
+| CE-04.3 | Targeted review corrections and Git checkpoint | Completed | 112 deterministic discovered / 103 passed / 9 integration skipped; authorized combined suite 112 passed; independent review approved |
 | CE-05 | Encoding registry and detection | Not Started | Separate evidence-backed layouts from font hints |
 | CE-06 | Candidate generation | Not Started | Use only verified backend capabilities |
 | CE-07 | Candidate scoring and selection | Not Started | Heuristic scores are not calibrated accuracy probabilities |
@@ -68,7 +71,7 @@ Last updated: CE-03.3B final verification and Git checkpoint on `feature/convers
 | Phase | Task | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 4 | Page Classification Engine (`backend/app/classification/`) | Teammate (TBD) | Not Started | Classify page & mixed-span types |
-| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-03.3B checkpoint completed; CE-04 is next but not started; page-level engine and independent evaluation remain outstanding; Kannadi CLI remains blocked locally |
+| Phase 5 | Legacy Conversion Engine (`backend/app/converters/`) | **Current Developer** | In Progress | CE-04.3 adapter review and checkpoint complete; CE-05 not started; page-level engine and independent evaluation remain outstanding; Kannadi CLI remains blocked locally |
 | Phase 6 | Kannada Validation Engine (`backend/app/validation/`) | Teammate (TBD) | Not Started | Structural Unicode & syllable checks |
 | Phase 7 | OCR Fallback Engine (`backend/app/ocr/`) | Teammate (TBD) | Not Started | Proposed: Tesseract Kannada + alternatives |
 
