@@ -87,7 +87,8 @@ class KleAdapter:
 
     @property
     def initialization_result(self) -> InitializationResult:
-        return self._initialization
+        with self._initialization_lock:
+            return self._initialization
 
     def initialize(self) -> InitializationResult:
         with self._initialization_lock:

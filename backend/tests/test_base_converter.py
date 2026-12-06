@@ -28,14 +28,28 @@ class FakeConverter:
     backend_revision = None
     supported_encodings = frozenset({CanonicalEncoding.NUDI})
 
+    def __init__(self) -> None:
+        self._initialization = InitializationResult(
+            self.converter_id,
+            self.backend_version,
+            self.backend_revision,
+            InitializationStatus.UNINITIALIZED,
+            None,
+        )
+
+    @property
+    def initialization_result(self) -> InitializationResult:
+        return self._initialization
+
     def initialize(self) -> InitializationResult:
-        return InitializationResult(
+        self._initialization = InitializationResult(
             self.converter_id,
             self.backend_version,
             self.backend_revision,
             InitializationStatus.READY,
             None,
         )
+        return self._initialization
 
     def convert(self, request: ConverterRequest) -> ConverterResult:
         return ConverterResult(
@@ -88,8 +102,10 @@ def make_success_result(**overrides: object) -> ConverterResult:
 class BaseConverterTests(unittest.TestCase):
     def test_protocol_is_satisfied_structurally(self) -> None:
         converter = FakeConverter()
+        self.assertEqual(InitializationStatus.UNINITIALIZED, converter.initialization_result.status)
         initialized = converter.initialize()
         self.assertEqual(InitializationStatus.READY, initialized.status)
+        self.assertEqual(InitializationStatus.READY, converter.initialization_result.status)
         result = use_converter(converter)
         self.assertEqual(AdapterConversionStatus.SUCCESS_DIAGNOSTICS_UNAVAILABLE, result.status)
 

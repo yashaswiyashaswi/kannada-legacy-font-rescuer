@@ -97,9 +97,9 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-03.2 | Common adapter schemas, Protocol, KLE integrity verifier/adapter, tests, and documentation | Implemented; verification complete |
 | CE-03.3A | Production converter code audit, corrections and verification | Completed |
 | CE-03.3B | Final verification and Git checkpoint | Completed; deterministic 68 passed / 5 skipped, integration-enabled 73 passed |
-| CE-04 | ASCII2Unicode adapter | Next; not started; subject to CE-02B and GPL-3.0 review |
-| CE-05 | Encoding registry and detection | Not started |
-| CE-06 | Candidate generation | Not started |
+| CE-04 | ASCII2Unicode adapter | Implemented and verified (CE-04.1–CE-04.3; optional, disabled by default; GPL-3.0-or-later deployment review open) |
+| CE-05 | Encoding registry and detection | Implemented and verified (conservative font registry and evidence detector; hints only, no accuracy claim) |
+| CE-06 | Candidate generation | CE-06.5 independent static source review approved; CE-06 Git checkpoint in progress (`78` focused passed; `151` deterministic passed / `9` skipped; `22` fixtures validated; not independent linguistic accuracy) |
 | CE-07 | Candidate scoring and selection | Not started; no score may be presented as calibrated accuracy without evaluation |
 | CE-08 | Unified Conversion Engine | Not started |
 | CE-09 | Testing and benchmarking | Not started; follow `EVALUATION_PROTOCOL.md` |

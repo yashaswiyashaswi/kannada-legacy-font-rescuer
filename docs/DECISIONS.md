@@ -97,6 +97,14 @@ This log records architectural decisions, environmental constraints, repository 
 
 ---
 
+## Decision 14 — Bounded, Fail-Closed Text-Span Candidate Generation (CE-06)
+
+- **Decision:** Implement `CandidateGenerator` in `backend/app/converters/candidate_generator.py` with caller-owned adapter initialization, a read-only `initialization_result` property on `Converter` Protocol (with synchronized `KleAdapter.initialization_result`), static attribute checks in `__init__`, validated initialization identity/version/revision snapshots and lifecycle exception containment, internal `EncodingDetector` construction, fail-closed empty `enabled_converter_ids` allowlist, strict `DetectionOutcome.CANDIDATE_GENERATION`-only execution, deterministic `(CanonicalEncoding, converter)` ordering, bounded conversion calls (default `8`, hard max `16`), upfront string-key validation and `ConverterRequest` option snapshotting, full response provenance/integrity validation, and strengthened `CandidateGenerationResult`/`FailedAttempt` invariants over reused `ConverterResult` objects without scoring or selection.
+- **Rationale:** Keeps candidate generation strictly read-only with respect to lifecycle and environment, prevents unsafe whole-span conversion of mixed/conflicting/uncertain/Baraha-aliased/CP1252-incompatible spans, preserves separate backend provenance for identical outputs, prevents mismatched initialization/response metadata or inconsistent results from reaching CE-07, and cleanly separates candidate execution (CE-06) from heuristic validation/ranking (CE-07). Note: implemented adapter IDs (`"openkannada-kle-reference"`, `"ascii2unicode-knconverter"`) remain distinct from preliminary placeholder `tool` names in unapproved page-level contracts.
+- **Status:** CE-06.5 passed independent static source review (`78` focused passed; `160` discovered, `151` passed, `9` opt-in integrations skipped, `0` failures; `22` fixtures validated); CE-06 Git checkpoint is the current operation, and CE-07 has not started. Static review and deterministic tests do not establish independent linguistic accuracy; Kannadi CLI execution block, GPL-3.0-or-later deployment review, independent ground truth, Baraha-origin verification, and preliminary team contract sign-off remain open.
+
+---
+
 ## Unresolved Questions (Requiring Team Agreement / Investigation)
 
 1. **Contract Sign-Off:** Do all module owners agree on the preliminary fields, precedence rules, and span-assembly ownership for `PageInspectionResult`, `PageClassificationResult`, `ConversionRequest`/`ConversionResult`, `ValidationResult`, `OcrResult`, and `DocumentRecoveryResult`?
