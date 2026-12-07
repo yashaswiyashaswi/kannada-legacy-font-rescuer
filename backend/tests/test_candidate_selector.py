@@ -54,6 +54,7 @@ from backend.app.converters.schemas import (
     InitializationStatus,
     WarningScope,
 )
+from backend.app.converters.omission_trace import OmissionTrace
 
 
 class _StubConverter:
@@ -103,6 +104,7 @@ def _make_result(
     adapter_diagnostics: tuple[AdapterDiagnostic, ...] = (),
     warnings: tuple[AdapterWarning, ...] = (),
     effective_options: tuple[tuple[str, bool | int | float | str | None], ...] = (),
+    omission_trace: OmissionTrace = OmissionTrace(),
 ) -> ConverterResult:
     if adapter_diagnostics or unknown_glyphs or malformed_output:
         status = AdapterConversionStatus.SUCCESS_WITH_DIAGNOSTICS
@@ -127,6 +129,7 @@ def _make_result(
         warnings=warnings,
         error=None,
         integrity_verified=True,
+        omission_trace=omission_trace,
     )
 
 

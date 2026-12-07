@@ -11,7 +11,7 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Current Working Branch:** `feature/conversion-engine` (created from the shared foundation).
 - **Project Phase:** **Milestone 2 — Phase 5 (Legacy Conversion)** with the CE-08 single-span and ordered-span facade implemented.
 - **Previous Git checkpoint:** CE-09 committed descriptor and result hardening plus reproducible evaluation on `feature/conversion-engine` (`3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`).
-- **Current Conversion Engine Task:** CE-10 implements the provisional classification and downstream handoff. The final Git checkpoint awaits explicit authorization.
+- **Current Conversion Engine Task** — CE-E04.3 adds opt-in, reviewed KLE omission tracing and a source-preserving selection hold. CE-10 is checkpointed at `8b33935b9f8b95731aab856cc8a120c60b05d121`. [Omission contract and verification](CONVERSION_ENGINE.md#281-ce-e043-kle-omission-tracing)
 - **Foundation Commit:** `3c450d4f8ad3104be4cd7b1f370061b72a135399`.
 - **Primary Coding Agent:** Codex leads development on `feature/conversion-engine` following earlier handoffs from GitHub Copilot and Antigravity.
 - **Completed So Far:**
@@ -59,7 +59,7 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Assigned Module:** **Conversion Engine** (`backend/app/converters/`).
 - **Current Working Branch:** `feature/conversion-engine`.
 - **Immediate Next Step:**
-  1. Review the CE-10 worktree and obtain separate authorization for the final Git checkpoint.
+  1. Review the CE-E04.3 verification before authorizing further enhancement work. Evaluate lower-overhead trace transport and human-reviewed ground truth separately.
   2. Keep the Open Kannada Python reference distinct from Kannadi CLI provenance and do not claim independent accuracy from converter agreement.
   3. Independent evaluation readiness remains open; no human-verified fixture or independent accuracy-eligible case exists.
 - **Later Conversion Engine Steps:**

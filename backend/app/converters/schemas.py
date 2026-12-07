@@ -8,6 +8,8 @@ from enum import Enum
 from types import MappingProxyType
 from typing import TypeAlias
 
+from .omission_trace import OmissionTrace
+
 
 OptionScalar: TypeAlias = bool | int | float | str | bytes | None
 EffectiveOptionValue: TypeAlias = bool | int | float | str | None
@@ -227,6 +229,7 @@ class ConverterResult:
     warnings: tuple[AdapterWarning, ...]
     error: ConversionError | None
     integrity_verified: bool | None
+    omission_trace: OmissionTrace = OmissionTrace()
 
     def __post_init__(self) -> None:
         if not isinstance(self.converter_id, str) or not self.converter_id:
@@ -254,6 +257,8 @@ class ConverterResult:
             raise ValueError("uninitialized or unavailable results cannot claim an integrity result")
         if self.initialization_status is InitializationStatus.READY and self.integrity_verified is False:
             raise ValueError("ready results cannot claim failed integrity verification")
+        if not isinstance(self.omission_trace, OmissionTrace):
+            raise ValueError("omission_trace must be an OmissionTrace")
         if not isinstance(self.effective_options, tuple):
             raise ValueError("effective_options must be an immutable tuple")
         option_names: set[str] = set()
@@ -266,6 +271,12 @@ class ConverterResult:
             if value is not None and type(value) not in (bool, int, float, str):
                 raise ValueError("effective option values must be supported scalar values")
             option_names.add(name)
+        self.omission_trace.validate_request(
+            self.converter_id, self.backend_revision,
+            self.resolved_encoding.value if self.resolved_encoding is not None else None,
+            self.original_text, self.effective_options,
+            succeeded=self.status in _SUCCESS_STATUSES and self.integrity_verified is True,
+        )
         if not isinstance(self.adapter_diagnostics, tuple) or not isinstance(self.warnings, tuple):
             raise ValueError("adapter diagnostics and warnings must be immutable tuples")
         if any(not isinstance(item, AdapterDiagnostic) for item in self.adapter_diagnostics):

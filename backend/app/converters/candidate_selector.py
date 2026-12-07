@@ -31,6 +31,7 @@ class SelectionOutcome(str, Enum):
     NO_ELIGIBLE_CANDIDATES = "no_eligible_candidates"
     REJECTED_LOW_SCORE = "rejected_low_score"
     ABSTAINED_AMBIGUOUS_CANDIDATES = "abstained_ambiguous_candidates"
+    REVIEW_REQUIRED_OMISSION_TRACE = "review_required_omission_trace"
     INVALID_INPUT = "invalid_input"
 
 
@@ -134,6 +135,21 @@ def _collect_group_info_reasons(group: CandidateGroup) -> tuple[str, ...]:
 
 def _has_applicable_scoring_evidence(group: CandidateGroup) -> bool:
     return any(member.applicable_weight_sum > 0.0 for member in group.members)
+
+
+def _omission_review_reasons(scoring: SpanScoringResult) -> tuple[str, ...]:
+    """Inspect all candidates before choosing an equivalent-output representative."""
+    candidates = tuple(
+        f"omission_trace:{trace.state.value}({score.candidate_index}:{score.candidate.converter_id})"
+        for score in scoring.candidate_scores
+        if (trace := score.candidate.result.omission_trace).requires_review
+    )
+    failed = tuple(
+        f"omission_trace:{trace.state.value}(failed:{index}:{attempt.converter_id})"
+        for index, attempt in enumerate(scoring.generation_result.failed_attempts)
+        if attempt.result is not None and (trace := attempt.result.omission_trace).requires_review
+    )
+    return candidates + failed
 
 
 def _expected_candidate_outcome(
@@ -341,6 +357,19 @@ class SelectionResult:
             raise ValueError("ranked_groups must follow deterministic group ordering")
 
         expected_outcome = _expected_candidate_outcome(self.ranked_groups, self.config)
+        omission_reasons = _omission_review_reasons(self.scoring_result)
+        if omission_reasons:
+            if (
+                self.outcome is not SelectionOutcome.REVIEW_REQUIRED_OMISSION_TRACE
+                or self.selected_group is not None
+                or self.selected_text is not None
+                or self.advisory.validation_recommended
+                or self.advisory.ocr_recommended is not (expected_outcome is not SelectionOutcome.SELECTED)
+                or not self.advisory.manual_review_required
+                or not set(omission_reasons).issubset(self.advisory.reasons)
+            ):
+                raise ValueError("required omission evidence must hold selection and require manual review")
+            return
         if self.outcome is not expected_outcome:
             raise ValueError("selection outcome conflicts with ranked_groups and selection config")
 
@@ -378,6 +407,14 @@ class SelectionResult:
                     raise ValueError("zero-evidence rejection requires no_applicable_scoring_evidence")
                 if _BELOW_MIN_SELECTION_SCORE in self.advisory.reasons:
                     raise ValueError("zero-evidence rejection cannot report a numerical threshold failure")
+
+
+    @property
+    def advisory_candidates(self) -> tuple[CandidateScore, ...]:
+        """Retain authoritative recovery suggestions when omission evidence holds selection."""
+        if self.outcome is SelectionOutcome.REVIEW_REQUIRED_OMISSION_TRACE:
+            return self.scoring_result.candidate_scores
+        return ()
 
 
 class CandidateSelector:
@@ -450,6 +487,24 @@ class CandidateSelector:
         ranked_groups = tuple(sorted(groups, key=_group_sort_key))
         ineligible_tuple = tuple(ineligible)
         outcome = _expected_candidate_outcome(ranked_groups, self._config)
+        omission_reasons = _omission_review_reasons(scoring_result)
+        if omission_reasons:
+            return SelectionResult(
+                scoring_result=scoring_result,
+                config=self._config,
+                outcome=SelectionOutcome.REVIEW_REQUIRED_OMISSION_TRACE,
+                selected_text=None,
+                preserved_text=preserved_text,
+                selected_group=None,
+                ranked_groups=ranked_groups,
+                ineligible_candidates=ineligible_tuple,
+                advisory=AdvisoryRecommendations(
+                    validation_recommended=False,
+                    ocr_recommended=outcome is not SelectionOutcome.SELECTED,
+                    manual_review_required=True,
+                    reasons=omission_reasons,
+                ),
+            )
 
         if outcome is SelectionOutcome.SELECTED:
             selected_group = ranked_groups[0]

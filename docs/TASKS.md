@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-The previous Git checkpoint was CE-09.8 (`3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`). CE-10 completes the assigned Conversion Engine implementation and verified reference handoff. The Git checkpoint and teammate adoption remain pending. Independent linguistic evaluation still requires human-verified ground truth.
+CE-10 is checkpointed at `8b33935b9f8b95731aab856cc8a120c60b05d121` and completes the assigned reference implementation and handoff. Teammate adoption and human-verified ground truth remain pending.
 
 ---
 
@@ -63,7 +63,10 @@ The previous Git checkpoint was CE-09.8 (`3cc60ae58f4dadadd83ae4e1bc643ead77c237
 | CE-09.1–CE-09.4 | Robustness audit and corrections | Verified | Descriptor, retained-error, skip, diagnostic, and routing regressions covered. |
 | CE-09.5–CE-09.7 | Benchmark, evidence protocols, and verification | Complete | Development benchmark executed. Independent metrics unavailable with zero eligible records. See `docs/EVALUATION_PROTOCOL.md`. |
 | CE-09.8 | Documentation and Git checkpoint | Complete | `3cc60ae58f4dadadd83ae4e1bc643ead77c2379c` |
-| CE-10 | Conversion Engine handover | Reference implementation verified | Provisional classification bridge, downstream advisories, synthetic examples, and regression coverage. Git checkpoint authorization and shared contract approval remain pending. |
+| CE-10 | Conversion Engine handover | Reference implementation checkpointed | Provisional classification bridge, downstream advisories, synthetic examples and regression coverage. Shared contract approval remains pending. |
+| CE-E04.1–E04.2 | Omission characterization and prototype | Accepted | Bounded synthetic controls established the runtime loss mechanism and tested matched-branch instrumentation. |
+| CE-E04.3 | Opt-in omission trace and review safeguard | Implemented | Reviewed local sidecar, strict parity and trace-aware review holds. Trace disabled by default and external derivative stays private. |
+| CE-E05 | Next enhancement | Awaiting authorization | Review lower-overhead upstream trace options and independently eligible ground-truth requirements. |
 
 ---
 

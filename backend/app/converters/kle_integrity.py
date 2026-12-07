@@ -158,7 +158,7 @@ def _assert_no_reparse_components(path: Path) -> None:
         _assert_not_reparse(component)
 
 
-def _read_regular_file(path: Path) -> bytes:
+def _read_regular_file(path: Path, *, max_bytes: int | None = None) -> bytes:
     before = _assert_not_reparse(path)
     if not stat.S_ISREG(before.st_mode):
         raise IntegrityVerificationError("not_a_regular_file", f"bundle entry is not a regular file: {path}")
@@ -187,7 +187,9 @@ def _read_regular_file(path: Path) -> bytes:
             )
         with os.fdopen(descriptor, "rb") as stream:
             descriptor = -1
-            data = stream.read()
+            data = stream.read() if max_bytes is None else stream.read(max_bytes + 1)
+        if max_bytes is not None and len(data) > max_bytes:
+            raise IntegrityVerificationError("file_size_limit", "verified file exceeds its size bound")
         after = _assert_not_reparse(path)
         if _identity(opened) != _identity(after):
             raise IntegrityVerificationError(

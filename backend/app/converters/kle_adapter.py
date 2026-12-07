@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 from threading import Lock
 from types import ModuleType
@@ -18,6 +19,8 @@ from .kle_integrity import (
     VerifiedBundle,
     verify_bundle,
 )
+from .kle_trace import KleTraceConfig, KleTraceSidecar
+from .omission_trace import OmissionTrace, OmissionTraceState
 from .schemas import (
     AdapterConversionStatus,
     AdapterDiagnostic,
@@ -69,7 +72,10 @@ class KleAdapter:
     backend_revision = PINNED_REVISION
     supported_encodings = frozenset(CanonicalEncoding)
 
-    def __init__(self, bundle_root: str | os.PathLike[str] | None = None):
+    def __init__(
+        self, bundle_root: str | os.PathLike[str] | None = None, *,
+        trace_config: KleTraceConfig | None = None,
+    ):
         if bundle_root is not None and not os.fspath(bundle_root).strip():
             raise ValueError("bundle_root must not be empty")
         self._configured_root = Path(bundle_root).expanduser() if bundle_root is not None else None
@@ -84,6 +90,10 @@ class KleAdapter:
         self._backend: ModuleType | None = None
         self._tables: dict[str, object] = {}
         self._aliases: dict[str, str] = {}
+        if trace_config is not None and not isinstance(trace_config, KleTraceConfig):
+            raise TypeError("trace_config must be a KleTraceConfig")
+        self._trace_config = trace_config
+        self._trace_sidecar: KleTraceSidecar | None = None
 
     @property
     def initialization_result(self) -> InitializationResult:
@@ -144,6 +154,13 @@ class KleAdapter:
         self._backend = backend
         self._tables = tables
         self._aliases = aliases
+        if self._trace_config is not None:
+            try:
+                self._trace_sidecar = KleTraceSidecar(self._trace_config, bundle)
+            except (IntegrityVerificationError, OSError, ValueError, TypeError):
+                # Keep authoritative recovery available as evidence. Its required
+                # trace will fail closed in selection, with no path or input in logs.
+                self._trace_sidecar = None
         self._initialization = InitializationResult(
             converter_id=self.converter_id,
             backend_version=self.backend_version,
@@ -223,7 +240,7 @@ class KleAdapter:
             )
 
         if request.raw_text == "":
-            return self._success(
+            result = self._success(
                 request,
                 resolved_encoding,
                 "",
@@ -233,6 +250,7 @@ class KleAdapter:
                 (),
                 (),
             )
+            return self._with_trace(result, b"")
 
         try:
             encoded = request.raw_text.encode("cp1252", errors="strict")
@@ -301,7 +319,7 @@ class KleAdapter:
         else:
             status = AdapterConversionStatus.SUCCESS_NO_REPORTED_DIAGNOSTICS
 
-        return self._result(
+        result = self._result(
             status=status,
             requested_encoding=request.encoding,
             resolved_encoding=resolved_encoding,
@@ -314,6 +332,25 @@ class KleAdapter:
             warnings=warnings,
             error=None,
         )
+        return self._with_trace(result, encoded)
+
+    def _with_trace(self, result: ConverterResult, encoded: bytes) -> ConverterResult:
+        if self._trace_config is None:
+            return result
+        if self._trace_sidecar is None:
+            trace = OmissionTrace(
+                state=OmissionTraceState.FAILED, required=True, reason="sidecar_initialization",
+            )
+        else:
+            assert result.resolved_encoding is not None and result.recovered_text is not None
+            trace = self._trace_sidecar.trace(
+                self.converter_id, result.resolved_encoding.value, encoded, result.effective_options,
+                result.recovered_text,
+                [item.position.start for item in result.unknown_glyphs or ()],
+                [[item.position.start, item.position.end] for item in result.malformed_output or ()],
+                result.status.value,
+            )
+        return replace(result, omission_trace=trace)
 
     def _cache_initialization(
         self,
@@ -548,6 +585,10 @@ class KleAdapter:
             warnings=self._initialization.warnings,
             error=ConversionError(code, message, cause_type),
             integrity_verified=self._initialization.integrity_verified,
+            omission_trace=(
+                OmissionTrace(required=True, reason="reader_not_dispatched")
+                if self._trace_config is not None else OmissionTrace()
+            ),
         )
 
     def _result(
