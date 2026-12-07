@@ -1,0 +1,100 @@
+# Development Roadmap — Kannada Legacy-Font Rescuer
+
+> **Note:** All technologies referenced across future phases are proposed architectural choices unless explicitly marked complete.
+
+---
+
+## Milestone 1 — Foundation
+
+- **Phase 0: Project Initialization** *(Completed)*
+  - Initialize shared directory structure, package markers, `.gitignore` exclusions, `.env.example`, `AGENTS.md`, and core architecture/planning documentation on `develop`. **Completed.**
+- **Phase 1: Dataset Collection**
+  - Gather representative legacy-encoded, corrupted Unicode, clean Unicode, scanned, and mixed Kannada PDFs.
+  - Create dataset manifests (`data/manifests/`), verified ground-truth text (`data/ground_truth/`), and small legally redistributable fixtures (`data/samples/`), keeping restricted/private/large corpora in ignored directories.
+- **Phase 2: PDF Inspection**
+  - Implement PDF inspection engine (proposed: PyMuPDF) to extract text spans, font metadata, bounding boxes, embedded images, and document metadata.
+- **Phase 3: Baseline Benchmarking**
+  - Establish evaluation metrics (e.g., character/word accuracy against ground truth) and record baseline failure modes across raw PDF extraction and initial baseline tools.
+
+---
+
+## Milestone 2 — Core Recovery
+
+- **Phase 4: Page Classification**
+  - Implement page classification engine to categorize pages into `clean_unicode`, `legacy_encoded`, `corrupted_unicode`, `scanned`, `mixed`, and `uncertain`.
+- **Phase 5: Legacy Conversion** *(Current Developer Assignment)*
+  - Planned integration: Kannadi primary backend, with separately attributed Open Kannada Python reference feasibility and an optional experimental ASCII2Unicode baseline.
+  - Actual Kannadi CLI integration remains outstanding; v0.2.0 passed archive integrity verification but is blocked locally by Windows Application Control. No production adapter exists.
+  - ASCII2Unicode passed selected runtime smoke checks only; it is not an accuracy measure or independent oracle, and GPL-3.0-or-later deployment review remains open.
+  - Support candidate generation only across verified encodings; preserve provenance and diagnostics and flag uncertain or failed spans/pages for OCR or manual review.
+- **Phase 6: Kannada Validation**
+  - Implement Kannada structural validation engine (Unicode range checks, grapheme/syllable structure, invalid virama/vowel-sign sequence detection).
+- **Phase 7: OCR Fallback**
+  - Integrate OCR fallback (proposed: Tesseract Kannada and benchmarked alternatives) for scanned, mixed, or conversion-failed regions.
+
+---
+
+## Milestone 3 — Reliability
+
+- **Phase 8: Vision-Language Verification**
+  - Implement vision-language verification comparing rendered page images with recovered text to detect visual/textual discrepancies.
+- **Phase 9: Confidence Scoring**
+  - Implement unified confidence scoring and recovery orchestration combining classification, conversion scores, validation checks, OCR confidence, and verification signals.
+- **Phase 10: Searchable PDF Reconstruction**
+  - Reconstruct searchable, accessible Unicode PDFs preserving visual fidelity, original content, and accurate text overlays.
+
+---
+
+## Milestone 4 — Application
+
+- **Phase 11: Database and Storage**
+  - Design and implement persistence for original documents, recovered artifacts, page results, audit/provenance logs, and vector index references.
+- **Phase 12: FastAPI Backend**
+  - Implement FastAPI service exposing upload, status polling, recovery inspection, comparison, and assistant endpoints.
+- **Phase 13: Frontend**
+  - Build React UI for PDF upload, real-time progress tracking, side-by-side original vs. recovered page comparison, confidence review, and AI chat.
+
+---
+
+## Milestone 5 — AI Intelligence
+
+- **Phase 14: RAG Pipeline**
+  - Implement page-aware chunking, embeddings, and vector indexing over recovered Kannada Unicode text with page provenance.
+- **Phase 15: Kannada Document Assistant**
+  - Build conversational Kannada/bilingual Q&A grounded in retrieved document pages with explicit source citations.
+
+---
+
+## Milestone 6 — Product Completion
+
+- **Phase 16: Testing and Benchmarking**
+  - Expand end-to-end integration tests, regression suites, and full-pipeline recovery benchmarks.
+- **Phase 17: Deployment and Documentation**
+  - Finalize deployment packaging, user guides, licensing audit, and operational documentation.
+
+---
+
+## Conversion Engine Task Sequence
+
+This CE sequence is finer-grained than the project milestones above; completing a feasibility task does not mean the production Phase 5 engine is implemented.
+
+| Task | Scope | Status |
+| :--- | :--- | :--- |
+| CE-01 | Converter capability research | Completed |
+| CE-02A | Kannadi CLI feasibility | Investigated; blocked locally by Windows Application Control |
+| CE-02A.1 | Pure-Python reference feasibility | Completed; no production adapter |
+| CE-02A.2 | Feasibility corrections and reproducibility | Completed |
+| CE-02B.1 | ASCII2Unicode runtime preparation | Completed |
+| CE-02B.2A | Pinned source acquisition and integrity verification | Completed; external bundle only |
+| CE-02B.2B | Runtime feasibility smoke tests | Completed; selected cases only, no accuracy claim |
+| CE-02B.3 | Final audit and portable reproducibility harness | Completed; review pending |
+| CE-02B | ASCII2Unicode feasibility | Technically complete; GPL deployment review remains open |
+| CE-02C | Verified test fixtures | Not started; requires rights review and human-verified ground truth |
+| CE-03 | Converter interface and primary adapter | Not started; actual Kannadi integration requires an authorized compatible environment |
+| CE-04 | ASCII2Unicode adapter | Not started; subject to CE-02B and GPL-3.0 review |
+| CE-05 | Encoding registry and detection | Not started |
+| CE-06 | Candidate generation | Not started |
+| CE-07 | Candidate scoring and selection | Not started; no score may be presented as calibrated accuracy without evaluation |
+| CE-08 | Unified Conversion Engine | Not started |
+| CE-09 | Testing and benchmarking | Not started; follow `EVALUATION_PROTOCOL.md` |
+| CE-10 | Team integration | Not started; contract approval and collaborator acceptance remain unverified |
