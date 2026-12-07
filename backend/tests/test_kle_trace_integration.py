@@ -128,3 +128,22 @@ class KleTraceIntegrationTests(unittest.TestCase):
             self.assertIs(failure.omission_trace.state, OmissionTraceState.FAILED)
             self.assertEqual(failure.omission_trace.reason, "sidecar_initialization")
             self.assertEqual(replace(failure, omission_trace=OmissionTrace()), self.baseline.convert(request))
+
+    def test_scoped_worker_reuses_process_and_preserves_request_parity(self):
+        requests = [
+            ConverterRequest(bytes.fromhex(value).decode("cp1252"), layout)
+            for value, layout in (("50 C0 F6 50 C0", "nudi"), ("24 C2", "shree-lipi"), ("31 2D 32", "akruti"))
+        ]
+        one_shot = [self.traced.convert(request) for request in requests]
+        self.assertEqual([len(result.omission_trace.events) for result in one_shot], [1, 0, 1])
+        with self.traced.trace_session():
+            session = self.traced._trace_sidecar._session.get()
+            for index, request in enumerate(requests):
+                self.assertEqual(self.traced.convert(request), one_shot[index])
+                if index == 0:
+                    process = session.process
+                    self.assertIsNotNone(process)
+                else:
+                    self.assertIs(session.process, process)
+        self.assertIsNone(session.process)
+        self.assertIsNotNone(process.poll())

@@ -142,7 +142,7 @@ def _validate_bytes(
         errors.append(f"{label}: raw legacy text requires its original byte representation")
 
 
-def validate_manifest(document: Any) -> list[str]:
+def validate_manifest(document: Any, *, allow_offline_sources: bool = False) -> list[str]:
     errors: list[str] = []
     if not isinstance(document, dict):
         return ["manifest must be a JSON object"]
@@ -330,7 +330,12 @@ def validate_manifest(document: Any) -> list[str]:
                     errors.append(f"{label}: verbatim-preservation output must exactly match its input")
 
         source = fixture.get("source")
-        if not isinstance(source, dict) or set(source) != SOURCE_KEYS:
+        offline = (
+            allow_offline_sources and isinstance(source, dict)
+            and set(source) == SOURCE_KEYS | {"artifact_sha256"}
+            and source.get("type") == "independent_source"
+        )
+        if not isinstance(source, dict) or (set(source) != SOURCE_KEYS and not offline):
             errors.append(f"{label}.source must contain exactly {sorted(SOURCE_KEYS)}")
             source = {}
         source_type = source.get("type")
@@ -343,7 +348,14 @@ def validate_manifest(document: Any) -> list[str]:
         for key in ("url", "pinned_revision", "claimed_status"):
             if source.get(key) is not None and not _is_text(source[key]):
                 errors.append(f"{label}.source.{key} must be a string or null")
-        if _is_choice(source_type, {"upstream_reference", "upstream_source", "independent_source"}):
+        if offline:
+            digest = source["artifact_sha256"]
+            if (
+                source.get("url") is not None or source.get("pinned_revision") is not None
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            ):
+                errors.append(f"{label}: offline source requires artifact SHA-256 and null URL and revision")
+        elif _is_choice(source_type, {"upstream_reference", "upstream_source", "independent_source"}):
             source_url = source.get("url")
             revision = source.get("pinned_revision")
             if not _is_text(source_url) or not source_url or not _is_text(revision) or not revision:

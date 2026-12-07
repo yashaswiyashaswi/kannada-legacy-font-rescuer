@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import sys
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from threading import Lock
@@ -103,6 +104,12 @@ class KleAdapter:
     def initialize(self) -> InitializationResult:
         with self._initialization_lock:
             return self._initialize_once()
+
+    def trace_session(self):
+        """Scope optional worker reuse to a bounded, synchronous caller batch."""
+        if self._trace_config is None or self._trace_sidecar is None:
+            return nullcontext()
+        return self._trace_sidecar.session()
 
     def _initialize_once(self) -> InitializationResult:
         if self._initialization.status is not InitializationStatus.UNINITIALIZED:

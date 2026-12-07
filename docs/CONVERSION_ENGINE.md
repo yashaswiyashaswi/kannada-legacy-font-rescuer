@@ -425,3 +425,55 @@ Before writing conversion code on `feature/conversion-engine`:
 5. **Reference backend boundary:** The Open Kannada Python reference passed feasibility checks and has an audited, verified production text-span adapter. Keep its provenance distinct from Kannadi CLI; a shared mapping lineage means their agreement does not establish independent accuracy.
 
 6. **ASCII2Unicode boundary:** Keep the pinned GPL-3.0-or-later script and its notices outside this repository. The optional adapter strictly validates CP1252 input, uses a bounded subprocess timeout, rejects undecodable UTF-8 output, and surfaces nonzero exits and stderr presence. It removes at most one terminal CLI line ending; it does not preserve edge whitespace that the backend itself strips. Do not promise English or mixed-span preservation, Baraha-specific behavior, or general Windows support.
+
+## Final enhancement handoff and private PDF evaluation
+
+The repository contains the conversion engine and a classification-to-conversion bridge. It has no authorized PDF extraction implementation or OCR runtime. The reference entry point accepts extracted-span JSON and reads the original PDF only to check the SHA-256 and PDF header. It keeps pages and spans ordered, preserves the unmodified source, font metadata, supplied geometry, classification and byte-evidence descriptors, and exports candidate provenance, raw authoritative recoveries, diagnostic states, omission ranges, abstention reasons, manual review and OCR recommendations. It does not reassemble a PDF or approve any conversion. Treat caller metadata as claims until reviewed.
+
+### Upcoming PDF workflow
+
+Use an authorized extraction and classification tool to capture each span. Preserve source bytes as a separate descriptor when available. PDF content-stream bytes, legacy encoding bytes and CP1252 re-encoding of extracted text can represent different layers. Do not synthesize original bytes from extracted text. Use the actual SHA-256 from `Get-FileHash -LiteralPath $pdf -Algorithm SHA256`, lowercased in the packet. Keep the PDF, packet and outputs outside Git. The output directory must be a new local directory outside the repository with an existing parent.
+
+The input shape below uses placeholders. Replace them with the actual evidence. Unknown classification can use `uncertain` to route through review. Geometry, hints, classification metadata and source bytes are optional. When provided, `bbox` is a four-number array in the caller's declared coordinate system. Record units and origin in `extraction_provenance` or `classification_metadata`.
+
+```json
+{
+  "version": 1,
+  "document_id": "caller-provided-id",
+  "document_sha256": "<actual lowercase SHA-256>",
+  "extraction_provenance": "<tool, version, extraction coordinate system and ownership>",
+  "pages": [{
+    "page_number": 1,
+    "page_class": "uncertain",
+    "spans": [{
+      "span_id": "p1-s1",
+      "span_class": "uncertain",
+      "raw_text": "<exact extracted text>",
+      "font_metadata": {"font_name": "<observed font>", "authoring_software": "<documented authoring claim>"}
+    }]
+  }]
+}
+```
+
+Optional byte evidence uses `"source_bytes": {"hex": "...", "provenance": "..."}`. Only supply `encoding_hint` or `metadata_encoding_hint` when you have separate layout evidence. A Baraha authoring label and font name supply no layout confirmation. Conflicting or ambiguous legacy evidence stays in review.
+
+From the repository root, assign `$pdf`, `$spans`, `$out`, `$kle` and `$derivative` to the actual authorized local paths, then run:
+
+```powershell
+& ./.venv/Scripts/python.exe -B scripts/evaluate_extracted_pdf.py --pdf $pdf --spans $spans --kle-root $kle --trace-derivative $derivative --output-dir $out --authorized-local-input
+```
+
+The private UTF-8 outputs are `report.json` and `summary.md`. The summary excludes raw and recovered text. The JSON contains both and requires local access controls. Failure to match the PDF digest stops the run. If approved tracing is unavailable, use `--without-trace` explicitly instead of `--trace-derivative`. That run supplies no omission protection. A trace-required failure still holds affected recovery for review. This harness has been contract-tested with artificial extracted records. A real PDF has not been supplied or run.
+
+### Teammate adoption checks
+
+- Agree on page and span identity, order, font provenance and geometry units. Provide source-byte descriptors only when extraction actually exposes those bytes.
+- Keep the existing `handoff_page()` contract and treat selected text as provisional. Honor review and OCR flags, including holds with authoritative suggestions and no selected text.
+- Keep outputs local. Escalate missing references, source evidence, unavailable traces and unsupported layouts to the appropriate owner. Verify any independent reference in a separate evaluation workflow.
+- The existing `scripts/demo_conversion_handoff.py` demonstrates the synthetic team bridge. The extracted-span harness provides a local reference entry point. Actual teammate approval remains external.
+
+### Bounded trace worker reuse
+
+Trace-disabled calls are unchanged. Existing callers that do not use an explicit scope still use one isolated worker per request. A synchronous caller may enter `with adapter.trace_session():` for at most 32 requests. The harness scopes up to 16 spans at a time. The worker has bounded request/reply framing and the same five-second per-request timeout, 4,096-byte per-input cap, 256-event cap and 256 KiB per-reply cap. Every reply must pass its own nonce, association and raw parity guards. Invalid or inconsistent evidence closes the session and holds affected recovery. The next scope starts a fresh process. Scope exit kills and reaps the worker, including on caller exceptions. No worker is enabled persistently.
+
+The reviewed characterization runner compares disabled, one-shot and scoped trace behavior on the same pinned synthetic controls. Startup remains visible in tail latency. See the evaluation protocol for its invocation and evidence boundaries.

@@ -84,3 +84,7 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
   - Never claim proposed technologies are installed or verified unless directly observed.
   - Never commit private/restricted datasets, `.venv/`, or secrets; use `data/private/`, `data/restricted/`, `data/downloaded/`, `data/large/`, `storage/`, and `.env`.
   - Never commit or push without explicit developer approval.
+
+### Final enhancement follow-up
+
+The accepted CE-E04.3 checkpoint is `3add8318deca12d090dbc4d7ffd55f1983868c17`. Later work adds scoped reuse for the reviewed trace worker, Baraha intake checks, independent and calibration evaluation infrastructure, and a private extracted-span evaluation harness. The original reader, thresholds, handoff semantics and fixture classifications remain in place. Actual Baraha verification, independent references, real-PDF execution, native Kannadi approval, redistribution decisions and teammate adoption depend on external evidence. See the final enhancement sections of the conversion, converter research and evaluation documents.

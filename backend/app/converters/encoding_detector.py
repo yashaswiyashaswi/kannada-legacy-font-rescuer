@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -210,6 +212,11 @@ class EncodingDetector:
             return self._result(None, DetectionOutcome.INVALID_INPUT, ("invalid_text_type",), None, (), (), ())
         characteristics = self._characteristics(raw_text)
         font_names, metadata_hints, malformed_metadata = self._read_font_metadata(font_metadata)
+        authoring_software = font_metadata.get("authoring_software") if isinstance(font_metadata, Mapping) else None
+        malformed_metadata |= authoring_software is not None and not isinstance(authoring_software, str)
+        baraha_origin = isinstance(authoring_software, str) and bool(
+            re.match(r"^baraha(?:\b|\d)", authoring_software.strip(), re.ASCII | re.IGNORECASE)
+        )
         font_matches = tuple(self._font_registry.lookup(name) for name in font_names)
         hint_values = self._flatten_hints(encoding_hint)
         metadata_values = self._flatten_hints(metadata_encoding_hint) + tuple(
@@ -243,6 +250,11 @@ class EncodingDetector:
                         parsed,
                     )
                 )
+        if baraha_origin:
+            evidence.append(DetectionEvidence(
+                "declared_baraha_origin", "authoring_software",
+                "Declared Baraha authoring provenance requires independent layout evidence.",
+            ))
         evidence.extend(self._text_evidence(characteristics))
 
         font_layouts = {
@@ -305,6 +317,8 @@ class EncodingDetector:
             outcome, reason = DetectionOutcome.PRESERVE, "font_exclusion_evidence"
         elif has_ambiguous_font and candidates:
             outcome, reason = DetectionOutcome.UNCERTAIN, "ambiguous_font_alias"
+        elif baraha_origin and (candidates or not characteristics.has_kannada):
+            outcome, reason = DetectionOutcome.UNCERTAIN, "baraha_origin_layout_unverified"
         elif candidates:
             if characteristics.has_kannada:
                 outcome, reason = DetectionOutcome.UNCERTAIN, "unicode_kannada_conflicts_with_legacy_hint"

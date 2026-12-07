@@ -209,3 +209,35 @@ $env:ASCII2UNICODE_INTEGRATION_TESTS = '0'
 The CE-09 baseline reproduced 219 tests with 210 passes and 9 expected skips. CE-10 passed all 9 focused tests. Full discovery ran 228 tests with 219 passes, 9 expected integration skips, and zero failures or errors. Fixture validation accepted all 22 unchanged records. The synthetic reference script emitted eight scenarios covering preservation, selection, mixed spans, missing and uncertain classifications, scanned content, invalid input and adapter failure.
 
 The development benchmark stayed at 16 fixtures, 20 spans, 19/20 routing, 13/13 exact preservation, 4/20 candidate coverage, 5 abstentions, 6 manual-review cases, and 5 OCR recommendations. It still drives the span engine directly, so the missing-metadata baseline mismatch remains visible. Separate CE-10 tests verify that the bridge reviews that input when classification is absent or uncertain. Independent mode again reported accuracy unavailable with zero eligible records. No real backend or approval-gated fixture ran, and the benchmark establishes no calibration or linguistic accuracy claim.
+
+## Independent companion evaluation and calibration readiness
+
+The original development, real and independent benchmark modes retain their gates. The 22 existing fixtures and eligibility flags are unchanged. The separate `scripts/evaluate_independent.py` requires the existing independent category, human verification, both cleared rights declarations and independent reference provenance, plus an exact local artifact and aligned span companion record. It measures raw selected exact match, NFC-equivalent selected match, raw CER/WER, observed candidate coverage, abstention, review and preservation, all-eligible recovery and missing-prediction coverage. Wrong automatic acceptance is computed only for actual accepted decisions with an evidence pointer. All rates carry denominators. Empty rates are null. Per-layout accuracy is suppressed below five eligible observations. This minimum is a reporting floor and provides no statistical guarantee.
+
+The private companion register uses `{"version": 1, "records": [...]}`. Each record requires `fixture_id`, `document_family`, `partition`, `artifact` (relative to the register), `artifact_sha256`, `source_locator`, `source_revision`, `legacy_sha256`, `reference_sha256`, `source_authorization` and `review_authorization`. The legacy digest is calculated over the exact decoded input bytes from the manifest hex field. The reference digest is calculated over its exact UTF-8 text. The locator must match both the source and human review record. Permission fields identify actual independent source and review authorization records and must be checked by the human custodian. Hash and schema checks provide integrity, not authenticity or license adjudication.
+
+For an offline volunteer-owned artifact, keep `source.type` equal to `independent_source`, use null `source.url` and `source.pinned_revision`, and add `source.artifact_sha256`. Use null `source_revision` in the companion. The dedicated evaluator enables this explicit local-artifact validation path and verifies the artifact itself plus the independently reviewed span and reference contract. The ordinary fixture validator and benchmark keep the default pinned-source gate. Online sources retain their original URL/revision contract. Do not invent URLs or use an artifact hash as a source revision.
+
+Future evaluated packets contain `source_revision`, `configuration`, `backends`, and `records`. Each prediction requires a known `fixture_id` and `selected_text` (null means abstention). Absence of the entire row is a missing prediction. Optional fields are `candidate_count`, `manual_review`, `preservation_correct`, `accepted` with `acceptance_evidence` and `acceptance_kind` (`manual` or `automatic`), `heuristic_score` and `probability`. Report official actual acceptance decisions only and never infer them from selection. Keep manifests with authentic references, evidence registers and prediction packets private.
+
+```powershell
+& ./.venv/Scripts/python.exe -B scripts/evaluate_independent.py
+& ./.venv/Scripts/python.exe -B scripts/evaluate_independent.py --manifest $reviewedManifest --register $privateRegister --predictions $privatePredictions
+```
+
+The first command reports zero eligible observations and null accuracy. Use the second only after independent human and rights review.
+
+### Future calibration workflow
+
+Assign each document family to one of `development`, `calibration` or `held_out` before observing outcomes. The evaluator rejects family crossover, a source artifact or pinned source assigned to multiple families, and duplicate source span records. Human intake must still identify remapped exports, near duplicates and related source families. Development is for debugging. Study a predeclared threshold grid on calibration families, including all-eligible coverage and wrong-selection risk. Freeze any proposed operating point before inspecting held-out results. The default production score, weights, minimum 0.72 and margin 0.08 remain in place.
+
+Fit any future probability mapping using only calibration families and record the model identifier and fitted families in `configuration.probability_model` as `id` and `fit_families`. Supply predicted probabilities only for held-out selections. Reliability bins, Brier score and expected calibration error are unavailable below 20 held-out probabilities. This is an implementation floor, not a sufficiency claim. Threshold risk by held-out layout is also reported only at the layout reporting floor. The framework evaluates submitted probabilities and does not fit or deploy a calibrator. Independent labels are unavailable at this checkpoint.
+
+### Authorized development characterization
+
+```powershell
+$private = Join-Path $env:TEMP 'CE_E04_2_Local_Prototype_d3b1794a'
+& ./.venv/Scripts/python.exe -B scripts/characterize_kle.py --kle-root $kle --register (Join-Path $private 'case_register.json') --trace-derivative (Join-Path $private 'kle_ignore_diagnostic_derivative.py')
+```
+
+The runner verifies the previously reviewed register and observations by hash, compares original, one-shot trace and bounded worker session results, and reports hinted and unhinted engine outcomes, raw and NFC comparison to the prior observed output, diagnostic evidence, timing and review load. The approved register contains 38 synthetic paired controls and two boundary controls. These observations establish software behavior. They do not enter independent accuracy or calibration.

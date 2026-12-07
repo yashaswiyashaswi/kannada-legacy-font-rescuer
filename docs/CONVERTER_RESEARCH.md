@@ -413,3 +413,22 @@ The complete input-code, output-codepoint, diagnostic, detection, and font-info 
 ## 16. CE-10 Handover and Scope of Converter Evidence
 
 The provisional CE-10 bridge preserves raw text, adapter identity, warnings and diagnostics through the existing selection records. Synthetic handoff examples do not reverify external converters. The native Kannadi Windows Application Control block, KLE normalization and unreported omission possibilities, and ASCII2Unicode GPL-3.0-or-later review remain open. Baraha alias recognition and shared Nudi mapping behavior remain separate from verified Baraha-origin conversion. [Handover and limitations](CONVERSION_ENGINE.md#29-ce-10-provisional-classification-handoff)
+
+## Final deployment technical readiness and origin intake
+
+| Component | Verified local evidence and boundary |
+| --- | --- |
+| Project-owned code | The tracked tree contains project implementation and documentation, with no standalone root LICENSE/COPYING found in the tracked inventory. Obtain owner confirmation of the applicable outbound license before distribution. |
+| KLE reader and tables | Pinned 23-file bundle. Verified NOTICE records MIT OR Apache-2.0 for code and tables. Preserve attribution and corresponding license terms when authorized. |
+| KLE prose and excerpts | Verified NOTICE identifies CC-BY-4.0 prose and separately restricted conformance examples. Keep restricted excerpts outside version control and future unauthorized runs. |
+| Omission derivative | Reviewed local MIT-selected derivative from the pinned reader with its NOTICE and license. Only its approved SHA-256 is accepted. Private artifact stays outside Git and no production packaging or redistribution clearance has been granted. |
+| ASCII2Unicode | Verified three-file bundle, COPYING and script header indicate GPL version 3 or later. Experimental canonical Nudi only, disabled by default. Subprocess separation does not settle distribution obligations. Obtain compliance and project authorization before packaging or distribution. |
+| Native Kannadi and model | No approved executable or runtime on the inspected host. The historical v0.2.0 archive digest and unsigned executable restriction are documented above. Source metadata identifies MIT OR Apache-2.0 code and a CC-BY-SA-4.0 typing model. The archive lacked the model notice identified in source. Obtain a verified artifact, notices, compatible approved host and environment-owner approval before any run. |
+
+Verified KLE remains the safe supported fallback for available compatible inputs. Use explicit caller initialization and allowlisting. Keep tracing optional and scoped, use trusted local paths, and surface failures as review evidence without leaking private source. Do not alter security policy to recover an unavailable external executable.
+
+### Authentic Baraha intake
+
+Font name, authoring software, original artifact origin, actual character layout, compatible backend and verified support are independent claims. Baraha/BRH font hints remain ambiguous Nudi compatibility hypotheses. A declared Baraha authoring claim leaves legacy candidates uncertain unless a separate future verification workflow establishes evidence. Existing Unicode can still be preserved. Conflicts and unsupported layouts continue through the detector's existing uncertainty or unsupported paths.
+
+Use `scripts/baraha_intake.py $privatePacket` to check completeness. The JSON object requires `artifact` and `reference` paths relative to that packet; `artifact_sha256` and `reference_sha256`; `document_family`, `span_locator`, `authoring_evidence`, `font_evidence`, `layout_evidence`, `reviewed_layout`, `reviewer`, `source_permission` and `review_permission`. Keep the original and independently transcribed Unicode in controlled storage. Human reviewers must verify the origin and exact legacy codes, compare the actual rendered span with the independently reviewed Unicode, and record rights and any changes in authoring/export history. A complete packet still requires human adjudication and separate independent manifest admission. No authentic Baraha sample or accuracy result is available at this checkpoint.

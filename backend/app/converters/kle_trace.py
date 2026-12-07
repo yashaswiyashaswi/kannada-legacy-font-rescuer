@@ -6,8 +6,11 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Thread, get_ident
 from uuid import uuid4
 
 from .kle_integrity import (
@@ -31,26 +34,37 @@ _IMPLEMENTATION = "ce-e04.2-reviewed-local-derivative-v1"
 _WORKER = r"""
 import json, sys, types
 
-payload = json.load(sys.stdin)
-module = types.ModuleType("_reviewed_kle_trace")
-module.__file__ = "<reviewed KLE diagnostic derivative>"
-sys.modules[module.__name__] = module
-exec(compile(bytes.fromhex(payload["source"]), module.__file__, "exec"), module.__dict__)
-codes = list(bytes.fromhex(payload["input"]))
-events = []
-result = module.read(codes, module.Table(payload["table"]), **payload["options"], ignore_events=events)
-if len(events) > payload["event_limit"]:
-    raise SystemExit(2)
-reply = json.dumps({
-    "nonce": payload["nonce"], "association": payload["association"],
-    "complete": True, "text": result.text, "unknown": result.unknown,
-    "malformed": result.malformed, "clean": result.clean, "events": events, "event_count": len(events),
-    "status": ("success_with_diagnostics" if result.unknown or result.malformed
-               or (codes and not result.text) else "success_no_reported_diagnostics"),
-}, ensure_ascii=True)
-if len(reply) + 2 > payload["reply_limit"]:
-    raise SystemExit(2)
-print(reply)
+def respond(payload):
+    module = types.ModuleType("_reviewed_kle_trace")
+    module.__file__ = "<reviewed KLE diagnostic derivative>"
+    sys.modules[module.__name__] = module
+    exec(compile(bytes.fromhex(payload["source"]), module.__file__, "exec"), module.__dict__)
+    codes = list(bytes.fromhex(payload["input"]))
+    events = []
+    result = module.read(codes, module.Table(payload["table"]), **payload["options"], ignore_events=events)
+    if len(events) > payload["event_limit"]:
+        raise SystemExit(2)
+    reply = json.dumps({
+        "nonce": payload["nonce"], "association": payload["association"],
+        "complete": True, "text": result.text, "unknown": result.unknown,
+        "malformed": result.malformed, "clean": result.clean, "events": events, "event_count": len(events),
+        "status": ("success_with_diagnostics" if result.unknown or result.malformed
+                   or (codes and not result.text) else "success_no_reported_diagnostics"),
+    }, ensure_ascii=True)
+    if len(reply) + 2 > payload["reply_limit"]:
+        raise SystemExit(2)
+    print(reply, flush=True)
+
+if len(sys.argv) == 2 and sys.argv[1] == "session":
+    for _ in range(32):
+        line = sys.stdin.buffer.readline(262145)
+        if not line:
+            break
+        if len(line) > 262144 or not line.endswith(b"\n"):
+            raise SystemExit(2)
+        respond(json.loads(line))
+else:
+    respond(json.load(sys.stdin))
 """
 
 
@@ -74,6 +88,63 @@ def _run_worker(payload: dict) -> dict:
     if not isinstance(reply, dict):
         raise ValueError("diagnostic worker reply must be an object")
     return reply
+
+
+class _TraceSession:
+    """One caller-owned bounded worker. A failed channel is never reused."""
+
+    def __init__(self):
+        self.process = None
+        self.remaining = 32
+        self.owner = get_ident()
+
+    def close(self):
+        process, self.process = self.process, None
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=_TRACE_TIMEOUT_SECONDS)
+            process.stdin.close()
+            process.stdout.close()
+
+    def request(self, payload):
+        if get_ident() != self.owner or self.remaining == 0:
+            raise ValueError("bounded trace session exhausted")
+        if self.process is None:
+            self.process = subprocess.Popen(
+                [sys.executable, "-I", "-B", "-X", "utf8", "-c", _WORKER, "session"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        process = self.process
+        self.remaining -= 1
+        frame = json.dumps(payload, ensure_ascii=True).encode("ascii") + b"\n"
+        if len(frame) > 262144:
+            raise ValueError("trace frame exceeds the session limit")
+        response = []
+
+        def exchange():
+            try:
+                process.stdin.write(frame)
+                process.stdin.flush()
+                response.append(process.stdout.readline(_MAX_REPLY_BYTES + 1))
+            except OSError:
+                return
+
+        io = Thread(target=exchange, daemon=True)
+        io.start()
+        io.join(_TRACE_TIMEOUT_SECONDS)
+        if io.is_alive():
+            # Kill first to release a blocked pipe, then reap and close it.
+            process.kill()
+            io.join(_TRACE_TIMEOUT_SECONDS)
+            raise subprocess.TimeoutExpired("KLE trace session", _TRACE_TIMEOUT_SECONDS)
+        if not response or len(response[0]) > _MAX_REPLY_BYTES or not response[0].endswith(b"\n"):
+            raise ValueError("truncated or oversized trace frame")
+        reply = json.loads(response[0])
+        if not isinstance(reply, dict):
+            raise ValueError("trace frame must be a JSON object")
+        return reply
 
 
 def _failure(state: OmissionTraceState, reason: str) -> OmissionTrace:
@@ -109,6 +180,20 @@ class KleTraceSidecar:
                 raise ValueError("sidecar attribution does not match the verified bundle")
         self._source_hex = source.hex()
         self._tables = {name: raw for name, raw in bundle.files.items() if name.startswith("tables/json/")}
+        self._session = ContextVar("kle_trace_session", default=None)
+
+    @contextmanager
+    def session(self):
+        """Reuse a worker for at most 32 requests in a synchronous caller scope."""
+        if self._session.get() is not None:
+            raise ValueError("nested KLE trace sessions are unsupported")
+        session = _TraceSession()
+        token = self._session.set(session)
+        try:
+            yield
+        finally:
+            self._session.reset(token)
+            session.close()
 
     def trace(
         self, backend_id: str, layout: str, encoded: bytes, options: tuple,
@@ -122,8 +207,11 @@ class KleTraceSidecar:
         fingerprint = request_fingerprint(backend_id, PINNED_REVISION, layout, encoded, options)
         association = [backend_id, PINNED_REVISION, layout, _IMPLEMENTATION, _REVIEWED_SHA256, table_digest, fingerprint]
         nonce = uuid4().hex
+        session_var = getattr(self, "_session", None)
+        session = session_var.get() if session_var is not None else None
+        valid_reply = False
         try:
-            reply = _run_worker({
+            reply = (session.request if session is not None else _run_worker)({
                 "source": self._source_hex, "table": table, "input": encoded.hex(),
                 "options": dict(options), "nonce": nonce, "association": association,
                 "event_limit": MAX_TRACE_EVENTS, "reply_limit": _MAX_REPLY_BYTES,
@@ -143,16 +231,22 @@ class KleTraceSidecar:
             if not _matches_authoritative(reply, text, unknown, malformed, status):
                 return _failure(OmissionTraceState.INCONSISTENT, "conversion_parity")
             events = self._validate_events(reply["events"], table["entries"], encoded)
-            return OmissionTrace(
+            trace = OmissionTrace(
                 state=OmissionTraceState.AVAILABLE_EVENTS if events else OmissionTraceState.AVAILABLE_EMPTY,
                 required=True, backend_id=backend_id, backend_revision=PINNED_REVISION, layout=layout,
                 implementation_id=_IMPLEMENTATION, implementation_sha256=_REVIEWED_SHA256, table_sha256=table_digest,
                 request_sha256=fingerprint, events=events,
             )
+            valid_reply = True
+            return trace
         except subprocess.TimeoutExpired:
             return _failure(OmissionTraceState.FAILED, "timeout")
         except (OSError, ValueError, TypeError, KeyError):
             return _failure(OmissionTraceState.FAILED, "invalid_or_unavailable_trace")
+        finally:
+            if session is not None and not valid_reply:
+                session.remaining = 0
+                session.close()
 
     @staticmethod
     def _validate_events(records: object, entries: list, encoded: bytes) -> tuple[IgnoredEntryEvent, ...]:

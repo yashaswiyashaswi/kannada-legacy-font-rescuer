@@ -117,3 +117,14 @@ CE-10 is checkpointed at `8b33935b9f8b95731aab856cc8a120c60b05d121` and complete
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 16 | End-to-End Testing & Benchmarking (`backend/tests/`, `benchmarks/`) | Team | Not Started | Regression & accuracy evaluation |
 | Phase 17 | Deployment, Licensing Audit & Final Docs | Team | Not Started | Production packaging & user documentation |
+
+## Final Conversion Engine enhancement readiness
+
+| Milestone | Technical status | External dependency |
+| --- | --- | --- |
+| CE-E04.3 and scoped transport | Accepted safeguard reused; opt-in bounded worker session added | Reviewed local diagnostic snapshot required. Lifecycle remains scoped to the caller batch. |
+| CE-E05 | Origin-aware uncertainty and intake contract implemented | Authentic Baraha artifacts, permission, layout evidence and independent review |
+| CE-E06 | Independent evidence register, offline identity path and metrics implemented | Eligible reviewed references remain absent |
+| CE-E07 | Family-disjoint calibration evaluation and risk reporting implemented | Sufficient held-out data and independently fitted probability model |
+| CE-E08 | Verified technical and license boundaries documented | Owner/license review, model notice and native runtime approval |
+| CE-E09 | Existing handoff, reference demo and extracted-span harness ready for integration | Teammate approval and real source PDF plus extracted spans |

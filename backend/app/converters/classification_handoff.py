@@ -44,10 +44,19 @@ class ClassifiedSpan:
     span_class: object = None
     routing_recommendation: object = None
     classification_metadata: object = None
+    source_bytes: bytes | None = None
+    source_bytes_provenance: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.span, OrderedSpanInput):
             raise TypeError("span must be an OrderedSpanInput")
+        if self.source_bytes is None:
+            if self.source_bytes_provenance is not None:
+                raise ValueError("byte provenance requires source bytes")
+        elif not isinstance(self.source_bytes, bytes) or (
+            not isinstance(self.source_bytes_provenance, str) or not self.source_bytes_provenance.strip()
+        ):
+            raise ValueError("supply immutable source bytes and their observed provenance")
 
 
 @dataclass(frozen=True, slots=True)
