@@ -817,6 +817,7 @@ def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
         OcrConfigurationSpec,
         compare_configurations,
         compute_cer,
+        compute_wer,
         compute_structural_metrics,
         levenshtein_edit_counts,
         load_evaluation_manifest,
@@ -837,6 +838,15 @@ def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
     empty_metrics = compute_cer("", "abc")
     assert empty_metrics.empty_reference is True
     assert empty_metrics.cer == 1.0
+
+    wer_metrics = compute_wer("ಕನ್ನಡ hello, world!", "ಕನ್ನಡ hello world!")
+    assert wer_metrics.substitutions == 1
+    assert wer_metrics.deletions == 0
+    assert wer_metrics.insertions == 0
+    assert wer_metrics.reference_word_count == 3
+    assert wer_metrics.wer == pytest.approx(1 / 3, abs=1e-6)
+    assert wer_metrics.exact_match is False
+    assert compute_wer("", "word").wer == 1.0
 
     img_path = _create_dummy_png(tmp_path / "sample.png")
     ref_path = tmp_path / "ref.txt"
@@ -871,6 +881,7 @@ def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
     assert report.summaries[0].micro_cer is None
     assert report.summaries[0].exact_match_rate is None
     assert report.summaries[0].micro_provisional_cer == 0.0
+    assert report.summaries[0].micro_provisional_wer == 0.0
     assert report.summaries[0].provisional_exact_match_rate == 1.0
 
     with pytest.raises(ValueError, match="verified_by and verified_at"):
@@ -907,6 +918,7 @@ def test_cer_computation_and_evaluation_manifest(tmp_path: Path) -> None:
     assert verified_summary.verified_reference_count == 1
     assert verified_summary.draft_reference_count == 0
     assert verified_summary.micro_cer == 0.0
+    assert verified_summary.micro_wer == 0.0
     assert verified_summary.micro_provisional_cer is None
 
 

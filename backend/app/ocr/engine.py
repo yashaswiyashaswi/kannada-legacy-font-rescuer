@@ -11,6 +11,7 @@ from backend.app.ocr.config import OcrPreprocessingConfig, TesseractOcrConfig
 from backend.app.ocr.exceptions import OcrConfigurationError, OcrError, OcrInputError
 from backend.app.ocr.layout import (
     PageLayoutAnalysis,
+    _group_words_into_visual_lines,
     analyze_page_layout,
     layout_regions_to_html,
     layout_to_dict,
@@ -128,6 +129,70 @@ def _select_comparison_output(
         "preserve_original_default_raw_confidence_not_accuracy",
         higher_raw_score_variant,
     )
+
+
+def _cell_text_from_words(words: Sequence[OcrWord]) -> str:
+    return "\n".join(
+        " ".join(word.text for word in line)
+        for line in _group_words_into_visual_lines(words)
+    ).strip()
+
+
+def _word_overlap_ratio(first: OcrWord, second: OcrWord) -> float:
+    ax0, ay0, ax1, ay1 = first.bbox
+    bx0, by0, bx1, by1 = second.bbox
+    intersection = max(0, min(ax1, bx1) - max(ax0, bx0)) * max(
+        0, min(ay1, by1) - max(ay0, by0)
+    )
+    first_area = max(0, ax1 - ax0) * max(0, ay1 - ay0)
+    second_area = max(0, bx1 - bx0) * max(0, by1 - by0)
+    smaller_area = min(first_area, second_area)
+    return intersection / smaller_area if smaller_area else 0.0
+
+
+def _merge_cell_words(
+    page_words: Sequence[OcrWord],
+    cell_words: Sequence[OcrWord],
+    *,
+    prefer_cell_on_conflict: bool = False,
+) -> tuple[list[OcrWord], list[tuple[str, str]]]:
+    merged = list(page_words)
+    conflicts: list[tuple[str, str]] = []
+    for candidate in cell_words:
+        overlap_indices = [
+            index
+            for index, existing in enumerate(merged)
+            if _word_overlap_ratio(existing, candidate) >= 0.35
+        ]
+        overlaps = [merged[index] for index in overlap_indices]
+        if not overlaps:
+            merged.append(candidate)
+            continue
+        matching = next(
+            (
+                existing
+                for existing in overlaps
+                if existing.text.casefold() == candidate.text.casefold()
+            ),
+            None,
+        )
+        if matching is not None:
+            if (candidate.conf or 0.0) > (matching.conf or 0.0):
+                merged[merged.index(matching)] = candidate
+        elif (
+            prefer_cell_on_conflict
+            and (candidate.conf or 0.0)
+            > max((word.conf or 0.0) for word in overlaps)
+        ):
+            conflicts.extend(
+                (existing.text, candidate.text) for existing in overlaps
+            )
+            for index in reversed(overlap_indices):
+                del merged[index]
+            merged.append(candidate)
+        else:
+            conflicts.extend((existing.text, candidate.text) for existing in overlaps)
+    return merged, conflicts
 
 
 class TesseractOcrEngine:
@@ -302,6 +367,337 @@ class TesseractOcrEngine:
                 f"{self.config.low_confidence_threshold:.2f}) for {context_label}."
             )
 
+    def _recognize_table_cells(
+        self,
+        image: Image.Image,
+        analysis: PageLayoutAnalysis,
+        *,
+        languages: Sequence[str],
+        use_preprocess: bool,
+    ) -> list[str]:
+        warnings: list[str] = []
+        for table in analysis.tables:
+            for row in table.rows:
+                for cell in row.cells:
+                    x0, y0, x1, y1 = cell.bbox
+                    padding = max(0, self.config.cell_padding_px)
+                    padding = min(padding, max(0, (x1 - x0 - 1) // 4))
+                    padding = min(padding, max(0, (y1 - y0 - 1) // 4))
+                    crop_bbox = [
+                        x0 + padding,
+                        y0 + padding,
+                        x1 - padding,
+                        y1 - padding,
+                    ]
+                    if crop_bbox[2] <= crop_bbox[0] or crop_bbox[3] <= crop_bbox[1]:
+                        cell.warnings.append("Cell is too small to crop safely.")
+                        cell.uncertain = True
+                        warnings.append(
+                            f"Table {table.table_index} cell "
+                            f"({cell.row_index}, {cell.col_index}) is too small "
+                            "to crop safely; retaining page-level OCR."
+                        )
+                        continue
+
+                    try:
+                        cell_image, actual_bbox, crop_warnings = crop_region(
+                            image, crop_bbox
+                        )
+                    except OcrInputError as exc:
+                        cell.warnings.append(str(exc))
+                        cell.uncertain = True
+                        warnings.append(
+                            f"Table {table.table_index} cell "
+                            f"({cell.row_index}, {cell.col_index}) crop failed: {exc}"
+                        )
+                        continue
+                    warnings.extend(crop_warnings)
+
+                    gray = cell_image.convert("L")
+                    histogram = gray.histogram()
+                    ink_count = sum(histogram[:230])
+                    has_ink = ink_count >= max(8, int(cell_image.width * cell_image.height * 0.001))
+                    if not has_ink and not cell.words:
+                        cell.words = []
+                        cell.text = ""
+                        cell.word_count = 0
+                        cell.is_empty = True
+                        cell.recognition_source = "cell"
+                        continue
+
+                    page_words = list(cell.words)
+                    candidate_records: list[
+                        tuple[int, RawOcrOutput, list[OcrWord]]
+                    ] = []
+                    processed_image = cell_image
+                    if use_preprocess:
+                        processed_image, _ = preprocess_image(
+                            cell_image, self._enabled_preprocessing_config()
+                        )
+
+                    def map_candidate_words(
+                        output: RawOcrOutput, source_size: tuple[int, int]
+                    ) -> list[OcrWord]:
+                        local_words = _words_in_image_size(
+                            output.words, source_size, cell_image.size
+                        )
+                        return [
+                            OcrWord(
+                                text=word.text,
+                                bbox=[
+                                    word.bbox[0] + actual_bbox[0],
+                                    word.bbox[1] + actual_bbox[1],
+                                    word.bbox[2] + actual_bbox[0],
+                                    word.bbox[3] + actual_bbox[1],
+                                ],
+                                conf=word.conf,
+                                block_num=100_000
+                                + table.table_index * 10_000
+                                + cell.reading_order
+                                + 1,
+                                par_num=word.par_num,
+                                line_num=word.line_num,
+                                word_num=word.word_num,
+                            )
+                            for word in local_words
+                        ]
+
+                    try:
+                        primary = self.runner.recognize_image(
+                            processed_image,
+                            languages=languages,
+                            psm=self.config.region_psm,
+                        )
+                        candidate_records.append(
+                            (
+                                self.config.region_psm,
+                                primary,
+                                map_candidate_words(primary, processed_image.size),
+                            )
+                        )
+                    except OcrError as exc:
+                        cell.warnings.append(
+                            f"Cell OCR failed with PSM {self.config.region_psm}: {exc}"
+                        )
+                        warnings.append(
+                            f"Table {table.table_index} cell "
+                            f"({cell.row_index}, {cell.col_index}) OCR failed "
+                            f"with PSM {self.config.region_psm}: {exc}"
+                        )
+
+                    primary_words = (
+                        candidate_records[0][2] if candidate_records else []
+                    )
+                    if has_ink and (
+                        not primary_words
+                        or not _merge_cell_words(page_words, primary_words)[0]
+                        or len(_merge_cell_words(page_words, primary_words)[1])
+                    ):
+                        try:
+                            alternate = self.runner.recognize_image(
+                                processed_image,
+                                languages=languages,
+                                psm=self.config.cell_alternate_psm,
+                            )
+                            candidate_records.append(
+                                (
+                                    self.config.cell_alternate_psm,
+                                    alternate,
+                                    map_candidate_words(
+                                        alternate, processed_image.size
+                                    ),
+                                )
+                            )
+                        except OcrError as exc:
+                            cell.warnings.append(
+                                f"Cell OCR failed with PSM "
+                                f"{self.config.cell_alternate_psm}: {exc}"
+                            )
+                            warnings.append(
+                                f"Table {table.table_index} cell "
+                                f"({cell.row_index}, {cell.col_index}) OCR failed "
+                                f"with PSM {self.config.cell_alternate_psm}: {exc}"
+                            )
+
+                    candidate_texts = [
+                        output.text.strip() or _cell_text_from_words(words)
+                        for _, output, words in candidate_records
+                    ]
+                    normalized_candidate_texts = {
+                        " ".join(text.split()).casefold() for text in candidate_texts
+                    }
+                    candidate_consensus = (
+                        len(candidate_records) > 1
+                        and len(normalized_candidate_texts) == 1
+                    )
+                    viable = [
+                        candidate
+                        for candidate in candidate_records
+                        if candidate[2] or candidate[1].text.strip()
+                    ]
+                    selected = max(
+                        viable,
+                        key=lambda candidate: (
+                            len(
+                                _merge_cell_words(
+                                    page_words,
+                                    candidate[2],
+                                    prefer_cell_on_conflict=candidate_consensus,
+                                )[0]
+                            ),
+                            candidate[1].mean_engine_score,
+                            candidate[0] == self.config.region_psm,
+                        ),
+                        default=None,
+                    )
+                    if selected is not None:
+                        _, selected_output, selected_words = selected
+                        cell.words, conflicts = _merge_cell_words(
+                            page_words,
+                            selected_words,
+                            prefer_cell_on_conflict=candidate_consensus,
+                        )
+                        cell.text = _cell_text_from_words(cell.words)
+                        confidences = [
+                            word.conf
+                            for word in cell.words
+                            if word.conf is not None
+                        ]
+                        cell.engine_score = (
+                            round(sum(confidences) / len(confidences), 4)
+                            if confidences
+                            else 0.0
+                        )
+                        cell.ocr_confidence = cell.engine_score
+                        cell.recognition_source = (
+                            "page+cell"
+                            if page_words and any(
+                                word not in page_words for word in cell.words
+                            )
+                            else "page"
+                            if page_words
+                            else "cell"
+                        )
+                        if not cell.words and selected_output.text.strip():
+                            cell.text = selected_output.text.strip()
+                            cell.recognition_source = "cell_text_unboxed"
+                            message = (
+                                "Cell OCR returned text without word boxes; "
+                                "searchable-PDF positioning is unavailable."
+                            )
+                            cell.warnings.append(message)
+                            cell.uncertain = True
+                            warnings.append(
+                                f"Table {table.table_index} cell "
+                                f"({cell.row_index}, {cell.col_index}): {message}"
+                            )
+                        cell.word_count = len(cell.words)
+                        cell.is_empty = not bool(cell.text)
+                        if conflicts:
+                            message = (
+                                "Cell OCR disagreed with overlapping full-page "
+                                "words; one version was retained using confidence "
+                                "and segmentation agreement."
+                            )
+                            cell.warnings.append(message)
+                            cell.uncertain = True
+                            warnings.append(
+                                f"Table {table.table_index} cell "
+                                f"({cell.row_index}, {cell.col_index}): {message}"
+                            )
+                    elif page_words:
+                        cell.words = page_words
+                        cell.text = _cell_text_from_words(page_words)
+                        cell.word_count = len(page_words)
+                        cell.is_empty = False
+                        cell.recognition_source = "page"
+                        if candidate_records:
+                            message = (
+                                "Cell OCR disagreed with full-page OCR; "
+                                "kept full-page words conservatively."
+                            )
+                            cell.warnings.append(message)
+                            cell.uncertain = True
+                            warnings.append(
+                                f"Table {table.table_index} cell "
+                                f"({cell.row_index}, {cell.col_index}): {message}"
+                            )
+                    else:
+                        cell.words = []
+                        cell.text = ""
+                        cell.word_count = 0
+                        cell.is_empty = True
+                        cell.recognition_source = "none"
+                        if has_ink:
+                            message = "Visible cell content was not recognized."
+                            cell.warnings.append(message)
+                            cell.uncertain = True
+                            warnings.append(
+                                f"Table {table.table_index} cell "
+                                f"({cell.row_index}, {cell.col_index}): {message}"
+                            )
+
+                    cell.ocr_candidates = [
+                        {
+                            "psm": psm,
+                            "text": text,
+                            "mean_engine_score": output.mean_engine_score,
+                            "word_count": len(words),
+                            "selected": bool(
+                                selected is not None
+                                and selected[0] == psm
+                                and selected[2] is words
+                            ),
+                        }
+                        for (psm, output, words), text in zip(
+                            candidate_records, candidate_texts
+                        )
+                    ]
+                    if len(normalized_candidate_texts) > 1:
+                        cell.uncertain = True
+                        message = "Cell OCR page-segmentation variants disagree."
+                        cell.warnings.append(message)
+                        warnings.append(
+                            f"Table {table.table_index} cell "
+                            f"({cell.row_index}, {cell.col_index}): {message}"
+                        )
+
+        for table in analysis.tables:
+            if any(cell.words for row in table.rows for cell in row.cells):
+                table.uncertainty_reasons = [
+                    reason
+                    for reason in table.uncertainty_reasons
+                    if reason != "no_words_detected_inside_table_bounds"
+                ]
+                table.uncertain = bool(table.uncertainty_reasons)
+                for row in table.rows:
+                    for cell in row.cells:
+                        if "no_words_detected_inside_table_bounds" in (
+                            cell.warnings
+                        ):
+                            cell.warnings.remove(
+                                "no_words_detected_inside_table_bounds"
+                            )
+                        if not table.uncertain:
+                            cell.assignment_confidence = 1.0
+                            cell.assignment_uncertain = False
+                        cell.uncertain = (
+                            cell.assignment_uncertain or bool(cell.warnings)
+                        )
+            analysis.warnings = [
+                warning
+                for warning in analysis.warnings
+                if not warning.startswith(
+                    f"Uncertain table {table.table_index} boundaries:"
+                )
+            ]
+            if table.uncertain:
+                analysis.warnings.append(
+                    f"Uncertain table {table.table_index} boundaries: "
+                    + ", ".join(table.uncertainty_reasons)
+                )
+        return warnings
+
     def _process_regions(
         self,
         page_image: Image.Image,
@@ -375,6 +771,15 @@ class TesseractOcrEngine:
                     out.words, outcome.word_image_size, cropped.size
                 )
                 layout_analysis = analyze_page_layout(cropped, region_words)
+                if self.config.cell_ocr_enabled:
+                    warnings.extend(
+                        self._recognize_table_cells(
+                            cropped,
+                            layout_analysis,
+                            languages=languages,
+                            use_preprocess=use_preprocess,
+                        )
+                    )
                 warnings.extend(layout_analysis.warnings)
                 if layout_analysis.tables:
                     region_text = layout_to_text(layout_analysis) or out.text
@@ -541,6 +946,15 @@ class TesseractOcrEngine:
                     out.words, outcome.word_image_size, page_image.size
                 )
                 layout_analysis = analyze_page_layout(page_image, layout_words)
+                if self.config.cell_ocr_enabled:
+                    warnings.extend(
+                        self._recognize_table_cells(
+                            page_image,
+                            layout_analysis,
+                            languages=languages,
+                            use_preprocess=use_preprocess,
+                        )
+                    )
                 warnings.extend(layout_analysis.warnings)
                 if layout_analysis.tables:
                     final_text = layout_to_text(layout_analysis) or out.text

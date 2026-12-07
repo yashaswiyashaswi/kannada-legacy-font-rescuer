@@ -70,6 +70,29 @@ def test_bordered_table_keeps_cells_empty_when_no_words_are_detected() -> None:
     assert table.rows[0].is_header is False
 
 
+def test_thick_bordered_grid_detects_internal_column_rules() -> None:
+    image = Image.new("RGB", (700, 420), "white")
+    x_bounds = [40, 180, 350, 520, 660]
+    y_bounds = [40, 120, 200, 280, 360]
+    draw = ImageDraw.Draw(image)
+    for y in y_bounds:
+        draw.line((x_bounds[0], y, x_bounds[-1], y), fill=0, width=8)
+    for x in x_bounds:
+        draw.line((x, y_bounds[0], x, y_bounds[-1]), fill=0, width=8)
+    words = [
+        _cell_word(f"{row}-{column}", x_bounds[column], y_bounds[row],
+                   x_bounds[column + 1], y_bounds[row + 1])
+        for row in range(len(y_bounds) - 1)
+        for column in range(len(x_bounds) - 1)
+    ]
+
+    layout = analyze_page_layout(image, words)
+
+    assert len(layout.tables) == 1
+    assert layout.tables[0].row_count == 4
+    assert layout.tables[0].col_count == 4
+
+
 def test_header_is_marked_only_with_distinct_row_shading() -> None:
     image = Image.new("RGB", (500, 240), "white")
     x_bounds = [40, 220, 400]
@@ -371,7 +394,7 @@ def test_engine_uses_reconstructed_text_only_for_certain_tables(tmp_path: Path) 
         _cell_word("ಒಂದು", 40, 100, 220, 160),
         _cell_word("one", 220, 100, 400, 160),
     ]
-    config = TesseractOcrConfig(preserve_layout=True)
+    config = TesseractOcrConfig(preserve_layout=True, cell_ocr_enabled=False)
     runner = TesseractRunner(config)
     raw_output = RawOcrOutput(
         text="ಕನ್ನಡ English\nಒಂದು one",
@@ -404,6 +427,136 @@ def test_engine_uses_reconstructed_text_only_for_certain_tables(tmp_path: Path) 
     assert "<table " in result.html_output
 
 
+def test_engine_ocr_recovers_text_inside_table_cells(tmp_path: Path) -> None:
+    image = Image.new("RGB", (500, 300), "white")
+    x_bounds = [40, 240, 460]
+    y_bounds = [40, 120, 200]
+    _draw_grid(image, x_bounds, y_bounds)
+    draw = ImageDraw.Draw(image)
+    for row in range(2):
+        for column in range(2):
+            draw.text((x_bounds[column] + 20, y_bounds[row] + 20), "x", fill="black")
+    image_path = tmp_path / "cell-ocr.png"
+    image.save(image_path)
+
+    page_word = OcrWord("3", [55, 55, 70, 72], conf=0.37)
+    page_output = RawOcrOutput(
+        text="3",
+        mean_engine_score=0.37,
+        min_word_score=0.37,
+        max_word_score=0.37,
+        word_count=1,
+        low_confidence_word_count=1,
+        words=[page_word],
+    )
+    cell_texts = ["3", "ಶೀರ್ಷಿಕೆ", "ಒಂದು", "value"]
+    cell_outputs = [
+        RawOcrOutput(
+            text=text,
+            mean_engine_score=0.8,
+            min_word_score=0.8,
+            max_word_score=0.8,
+            word_count=1,
+            low_confidence_word_count=0,
+            words=[OcrWord(text, [10, 10, 40, 28], conf=0.8)],
+        )
+        for text in cell_texts
+    ]
+    config = TesseractOcrConfig(preserve_layout=True)
+    runner = TesseractRunner(config)
+    with (
+        patch.object(runner, "verify_installation", return_value="5.5.3"),
+        patch.object(
+            runner,
+            "recognize_image",
+            side_effect=[page_output, *cell_outputs],
+        ),
+    ):
+        result = TesseractOcrEngine(config=config, runner=runner).process(
+            OcrRequest(
+                document_id="cell-ocr",
+                page_number=1,
+                page_image_path=str(image_path),
+            )
+        )
+
+    assert result.structured_output is not None
+    table = result.structured_output["tables"][0]
+    assert [[cell["text"] for cell in row["cells"]] for row in table["rows"]] == [
+        ["3", "ಶೀರ್ಷಿಕೆ"],
+        ["ಒಂದು", "value"],
+    ]
+    assert result.ocr_text == "3 | ಶೀರ್ಷಿಕೆ\nಒಂದು | value"
+    assert sum(
+        word["text"] == "3"
+        for row in table["rows"]
+        for cell in row["cells"]
+        for word in cell["words"]
+    ) == 1
+    assert table["rows"][0]["cells"][0]["ocr_confidence"] == 0.8
+    assert table["rows"][0]["cells"][0]["assignment_confidence"] == 1.0
+    assert table["rows"][0]["cells"][0]["reading_order"] == 0
+
+
+def test_consensus_cell_ocr_replaces_low_confidence_overlapping_page_fragment(
+    tmp_path: Path,
+) -> None:
+    image = Image.new("RGB", (500, 300), "white")
+    x_bounds = [40, 240, 460]
+    y_bounds = [40, 120, 200]
+    _draw_grid(image, x_bounds, y_bounds)
+    ImageDraw.Draw(image).text((60, 60), "x", fill="black")
+    image_path = tmp_path / "cell-conflict.png"
+    image.save(image_path)
+
+    page_output = RawOcrOutput(
+        text="ey",
+        mean_engine_score=0.28,
+        min_word_score=0.28,
+        max_word_score=0.28,
+        word_count=1,
+        low_confidence_word_count=1,
+        words=[OcrWord("ey", [55, 55, 85, 75], conf=0.28)],
+    )
+    cell_outputs = [
+        RawOcrOutput(
+            text="ಶಿಕ್ಷಣ",
+            mean_engine_score=0.96,
+            min_word_score=0.96,
+            max_word_score=0.96,
+            word_count=1,
+            low_confidence_word_count=0,
+            words=[OcrWord("ಶಿಕ್ಷಣ", [10, 10, 75, 30], conf=0.96)],
+        )
+        for _ in range(2)
+    ]
+    config = TesseractOcrConfig(preserve_layout=True)
+    runner = TesseractRunner(config)
+    with (
+        patch.object(runner, "verify_installation", return_value="5.5.3"),
+        patch.object(
+            runner,
+            "recognize_image",
+            side_effect=[page_output, *cell_outputs],
+        ),
+    ):
+        result = TesseractOcrEngine(config=config, runner=runner).process(
+            OcrRequest(
+                document_id="cell-conflict",
+                page_number=1,
+                page_image_path=str(image_path),
+            )
+        )
+
+    assert result.structured_output is not None
+    cell = result.structured_output["tables"][0]["rows"][0]["cells"][0]
+    assert cell["text"] == "ಶಿಕ್ಷಣ"
+    assert len(cell["words"]) == 1
+    assert cell["ocr_confidence"] == 0.96
+    assert cell["uncertain"] is True
+    assert "overlapping full-page words" in " ".join(cell["warnings"])
+
+
 def test_engine_keeps_layout_text_and_raw_ocr_for_uncertain_edge_table(
     tmp_path: Path,
 ) -> None:
@@ -424,7 +577,7 @@ def test_engine_keeps_layout_text_and_raw_ocr_for_uncertain_edge_table(
         _cell_word("ಕೊನೆಯ", 40, 160, 220, 300),
         _cell_word("row", 220, 160, 400, 300),
     ]
-    config = TesseractOcrConfig(preserve_layout=True)
+    config = TesseractOcrConfig(preserve_layout=True, cell_ocr_enabled=False)
     runner = TesseractRunner(config)
     raw_output = RawOcrOutput(
         text="original recognized text",

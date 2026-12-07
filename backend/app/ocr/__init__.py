@@ -13,6 +13,7 @@ from backend.app.ocr.exceptions import (
     OcrExecutionError,
     OcrInputError,
 )
+from backend.app.ocr.pdf import PdfOcrResult, PdfPageOcrResult, process_pdf
 from backend.app.schemas.ocr import OcrRequest, OcrResult
 
 __all__ = [
@@ -25,8 +26,11 @@ __all__ = [
     "OcrPreprocessingConfig",
     "OcrRequest",
     "OcrResult",
+    "PdfOcrResult",
+    "PdfPageOcrResult",
     "TesseractOcrConfig",
     "TesseractOcrEngine",
     "ocr_page",
     "ocr_selected_pages",
+    "process_pdf",
 ]

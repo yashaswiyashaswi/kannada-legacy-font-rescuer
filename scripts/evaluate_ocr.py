@@ -1,4 +1,4 @@
-"""Reusable CLI benchmark script to evaluate Tesseract OCR configurations and CER.
+"""Reusable CLI benchmark script to evaluate Tesseract OCR configurations.
 
 Usage examples:
     .\\.venv\\Scripts\\python.exe scripts\\evaluate_ocr.py --image page.png --reference ref.txt
@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from io import TextIOWrapper
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from backend.app.ocr.evaluation import (  # noqa: E402
     EvaluationSample,
     OcrConfigurationSpec,
     compare_configurations,
+    evaluate_searchable_pdf,
     load_evaluation_manifest,
 )
 
@@ -46,6 +48,30 @@ def _parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help="Single evaluation image path (requires --reference).",
+    )
+    parser.add_argument(
+        "--pdf-source",
+        type=str,
+        default=None,
+        help="Original PDF path for searchable-PDF artifact evaluation.",
+    )
+    parser.add_argument(
+        "--searchable-pdf",
+        type=str,
+        default=None,
+        help="Generated searchable PDF path to evaluate.",
+    )
+    parser.add_argument(
+        "--pdf-reference-json",
+        type=str,
+        default=None,
+        help="Optional UTF-8 JSON string array with one manually transcribed reference per PDF page.",
+    )
+    parser.add_argument(
+        "--expected-ocr-json",
+        type=str,
+        default=None,
+        help="Optional UTF-8 JSON string array containing OCR output text per page, for Unicode layer integrity checks.",
     )
     parser.add_argument(
         "--reference",
@@ -132,6 +158,76 @@ def main() -> int:
     _configure_utf8_stdout()
     args = _parse_args()
 
+    if (
+        args.pdf_source
+        or args.searchable_pdf
+        or args.pdf_reference_json
+        or args.expected_ocr_json
+    ):
+        if not args.pdf_source or not args.searchable_pdf:
+            raise SystemExit(
+                "PDF artifact evaluation requires both --pdf-source and --searchable-pdf."
+            )
+        if args.manifest or args.image or args.reference:
+            raise SystemExit(
+                "PDF artifact evaluation cannot be combined with --manifest, "
+                "--image, or --reference."
+            )
+        reference_texts = None
+        if args.pdf_reference_json:
+            reference_texts = json.loads(
+                Path(args.pdf_reference_json).read_text(encoding="utf-8")
+            )
+            if not isinstance(reference_texts, list) or not all(
+                isinstance(text, str) for text in reference_texts
+            ):
+                raise SystemExit(
+                    "--pdf-reference-json must contain a JSON array of page strings."
+                )
+        expected_ocr_texts = None
+        if args.expected_ocr_json:
+            expected_ocr_texts = json.loads(
+                Path(args.expected_ocr_json).read_text(encoding="utf-8")
+            )
+            if not isinstance(expected_ocr_texts, list) or not all(
+                isinstance(text, str) for text in expected_ocr_texts
+            ):
+                raise SystemExit(
+                    "--expected-ocr-json must contain a JSON array of page strings."
+                )
+        report = evaluate_searchable_pdf(
+            args.pdf_source,
+            args.searchable_pdf,
+            expected_ocr_texts=expected_ocr_texts,
+            reference_texts=reference_texts,
+            reference_status=args.reference_status,
+            verified_by=args.verified_by,
+            verified_at=args.verified_at,
+        )
+        print(
+            f"Pages: {report.searchable_page_count}/{report.source_page_count}; "
+            f"dimensions match: {report.page_dimensions_match}; "
+            f"rotations match: {report.page_rotations_match}; "
+            f"visual pages identical: {all(report.visual_pages_identical)}"
+        )
+        if report.verified_cer_by_page is not None:
+            print("CER against manually verified references:")
+            for index, metric in enumerate(report.verified_cer_by_page, start=1):
+                print(f"  Page {index}: {metric.cer:.4f}")
+        elif report.provisional_cer_by_page is not None:
+            print("Provisional CER against draft references (not verified accuracy):")
+            for index, metric in enumerate(report.provisional_cer_by_page, start=1):
+                print(f"  Page {index}: {metric.cer:.4f}")
+        report_json = json.dumps(asdict(report), ensure_ascii=False, indent=2)
+        if args.output_json:
+            output_path = Path(args.output_json)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(report_json, encoding="utf-8")
+            print(f"Saved PDF artifact evaluation report to: {output_path}")
+        else:
+            print(report_json)
+        return 0
+
     if args.manifest:
         samples = load_evaluation_manifest(args.manifest)
     elif args.image and args.reference:
@@ -167,7 +263,8 @@ def main() -> int:
     )
     header = (
         f"{'Configuration':<34} | {'Verified CER':>12} | {'Draft CER':>9} | "
-        f"{'Exact':>5} | {'RawScore':>8} | {'Time(s)':>7}"
+        f"{'Verified WER':>12} | {'Draft WER':>9} | {'Exact':>5} | "
+        f"{'RawScore':>8} | {'Time(s)':>7}"
     )
     print(header)
     print("-" * len(header))
@@ -183,6 +280,12 @@ def main() -> int:
             if s.micro_provisional_cer is not None
             else "N/A"
         )
+        wer_str = f"{s.micro_wer:.4f}" if s.micro_wer is not None else "N/A"
+        provisional_wer_str = (
+            f"{s.micro_provisional_wer:.4f}"
+            if s.micro_provisional_wer is not None
+            else "N/A"
+        )
         exact_str = (
             f"{s.exact_match_rate:.2f}"
             if s.exact_match_rate is not None
@@ -190,7 +293,8 @@ def main() -> int:
         )
         print(
             f"{s.config_name:<34} | {cer_str:>12} | {provisional_str:>9} | "
-            f"{exact_str:>5} | {s.mean_engine_score:>8.4f} | {s.total_duration_seconds:>7.2f}"
+            f"{wer_str:>12} | {provisional_wer_str:>9} | {exact_str:>5} | "
+            f"{s.mean_engine_score:>8.4f} | {s.total_duration_seconds:>7.2f}"
         )
 
     if args.output_json:

@@ -46,7 +46,9 @@ class TesseractOcrConfig:
     low_confidence_threshold: float = 0.60
     compare_preprocessing: bool = False
     preserve_layout: bool = False
-    cell_padding_px: int = 3
+    cell_ocr_enabled: bool = True
+    cell_padding_px: int = 5
+    cell_alternate_psm: int = 11
     preprocessing: OcrPreprocessingConfig = field(
         default_factory=OcrPreprocessingConfig
     )

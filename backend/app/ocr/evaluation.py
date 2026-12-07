@@ -40,6 +40,21 @@ class CerMetrics:
 
 
 @dataclass(slots=True)
+class WerMetrics:
+    """Word Error Rate using whitespace-delimited tokens."""
+
+    wer: float
+    substitutions: int
+    deletions: int
+    insertions: int
+    edit_distance: int
+    reference_word_count: int
+    hypothesis_word_count: int
+    exact_match: bool
+    empty_reference: bool
+
+
+@dataclass(slots=True)
 class StructuralMetrics:
     """Structural checks against an explicitly labeled page layout."""
 
@@ -60,6 +75,28 @@ class StructuralMetricSummary:
     column_count_accuracy: Optional[float]
     cell_association_accuracy: Optional[float]
     reading_order_accuracy: Optional[float]
+
+
+@dataclass(slots=True)
+class PdfArtifactEvaluation:
+    """Page preservation and optional reference CER for a searchable PDF."""
+
+    source_pdf_path: str
+    searchable_pdf_path: str
+    source_page_count: int
+    searchable_page_count: int
+    page_count_matches: bool
+    page_dimensions_match: bool
+    page_rotations_match: bool
+    visual_pages_identical: list[bool]
+    page_order_preserved: bool
+    extracted_text_by_page: list[str]
+    unicode_text_matches_ocr_by_page: Optional[list[bool]]
+    reference_status: Literal["draft", "verified"]
+    verified_by: str = ""
+    verified_at: str = ""
+    verified_cer_by_page: Optional[list[CerMetrics]] = None
+    provisional_cer_by_page: Optional[list[CerMetrics]] = None
 
 
 @dataclass(slots=True)
@@ -121,6 +158,8 @@ class SampleEvaluationResult:
     error: Optional[str] = None
     reference_status: Literal["draft", "verified"] = "draft"
     provisional_metrics: Optional[CerMetrics] = None
+    wer: Optional[WerMetrics] = None
+    provisional_wer: Optional[WerMetrics] = None
     structural_metrics: Optional[StructuralMetrics] = None
 
 
@@ -142,9 +181,13 @@ class ConfigurationEvaluationSummary:
     micro_cer: Optional[float]
     macro_cer: Optional[float]
     micro_normalized_whitespace_cer: Optional[float]
+    micro_wer: Optional[float]
+    macro_wer: Optional[float]
     exact_match_rate: Optional[float]
     micro_provisional_cer: Optional[float]
     macro_provisional_cer: Optional[float]
+    micro_provisional_wer: Optional[float]
+    macro_provisional_wer: Optional[float]
     provisional_exact_match_rate: Optional[float]
     structural_metrics: StructuralMetricSummary
     provisional_structural_metrics: StructuralMetricSummary
@@ -152,6 +195,8 @@ class ConfigurationEvaluationSummary:
     total_duration_seconds: float
     total_reference_codepoints: int
     total_edit_distance: int
+    total_reference_words: int
+    total_word_edit_distance: int
     sample_results: list[SampleEvaluationResult] = field(default_factory=list)
 
 
@@ -174,6 +219,10 @@ class EvaluationBenchmarkReport:
                 "mean_engine_score is raw Tesseract word confidence only, not "
                 "calibrated character accuracy; use CER against verified references."
             ),
+            "wer_tokenization_note": (
+                "WER uses text.split() whitespace-delimited tokens; punctuation is "
+                "retained in tokens and Unicode is not normalized."
+            ),
             "reference_status_note": (
                 "Only references explicitly marked verified with reviewer and date "
                 "contribute to verified CER. Draft-reference comparisons are provisional."
@@ -182,7 +231,9 @@ class EvaluationBenchmarkReport:
         }
 
 
-def levenshtein_edit_counts(reference: str, hypothesis: str) -> EditCounts:
+def levenshtein_edit_counts(
+    reference: Sequence[str], hypothesis: Sequence[str]
+) -> EditCounts:
     """Compute exact (substitutions, deletions, insertions, distance) over code points."""
     ref_len = len(reference)
     hyp_len = len(hypothesis)
@@ -264,6 +315,31 @@ def levenshtein_edit_counts(reference: str, hypothesis: str) -> EditCounts:
     )
 
 
+def compute_wer(reference: str, hypothesis: str) -> WerMetrics:
+    """Compute WER over whitespace-delimited tokens without Unicode normalization."""
+    reference_tokens = reference.split()
+    hypothesis_tokens = hypothesis.split()
+    counts = levenshtein_edit_counts(reference_tokens, hypothesis_tokens)
+    reference_count = len(reference_tokens)
+    hypothesis_count = len(hypothesis_tokens)
+    empty_reference = reference_count == 0
+    if empty_reference:
+        wer = 0.0 if hypothesis_count == 0 else 1.0
+    else:
+        wer = counts.edit_distance / float(reference_count)
+    return WerMetrics(
+        wer=round(wer, 6),
+        substitutions=counts.substitutions,
+        deletions=counts.deletions,
+        insertions=counts.insertions,
+        edit_distance=counts.edit_distance,
+        reference_word_count=reference_count,
+        hypothesis_word_count=hypothesis_count,
+        exact_match=reference_tokens == hypothesis_tokens,
+        empty_reference=empty_reference,
+    )
+
+
 def _collapse_whitespace(text: str) -> str:
     return " ".join(text.split())
 
@@ -306,6 +382,164 @@ def compute_cer(
         exact_match=(reference == hypothesis),
         empty_reference=empty_ref,
         normalized_whitespace_cer=norm_ws_cer,
+    )
+
+
+def evaluate_searchable_pdf(
+    source_pdf_path: str | Path,
+    searchable_pdf_path: str | Path,
+    *,
+    expected_ocr_texts: Optional[Sequence[str]] = None,
+    reference_texts: Optional[Sequence[str]] = None,
+    reference_status: Literal["draft", "verified"] = "draft",
+    verified_by: str = "",
+    verified_at: str = "",
+) -> PdfArtifactEvaluation:
+    """Compare PDF page preservation and optionally score extracted text.
+
+    CER is calculated only against provided references. Draft references are
+    reported provisionally and never populate ``verified_cer_by_page``.
+    """
+    if reference_status not in ("draft", "verified"):
+        raise ValueError("reference_status must be either 'draft' or 'verified'.")
+    if reference_status == "verified" and (
+        not verified_by.strip() or not verified_at.strip()
+    ):
+        raise ValueError(
+            "Verified references require non-empty verified_by and verified_at."
+        )
+    if reference_texts is not None and not all(
+        isinstance(text, str) for text in reference_texts
+    ):
+        raise ValueError("reference_texts must contain only strings.")
+    if expected_ocr_texts is not None and not all(
+        isinstance(text, str) for text in expected_ocr_texts
+    ):
+        raise ValueError("expected_ocr_texts must contain only strings.")
+    if reference_texts is None and reference_status == "verified":
+        raise ValueError("Verified reference status requires reference_texts.")
+
+    try:
+        import pymupdf
+    except ImportError as exc:
+        raise RuntimeError(
+            "PDF artifact evaluation requires PyMuPDF. Install it with "
+            "'python -m pip install PyMuPDF'."
+        ) from exc
+
+    source_path = Path(source_pdf_path)
+    searchable_path = Path(searchable_pdf_path)
+    source = None
+    searchable = None
+    try:
+        source = pymupdf.open(source_path)
+        searchable = pymupdf.open(searchable_path)
+        source_count = source.page_count
+        searchable_count = searchable.page_count
+        page_count_matches = source_count == searchable_count
+        dimensions_match = page_count_matches
+        rotations_match = page_count_matches
+        visual_pages_identical: list[bool] = []
+        extracted_text_by_page: list[str] = []
+
+        for index in range(searchable_count):
+            output_page = searchable[index]
+            extracted_text_by_page.append(output_page.get_text())
+            if index >= source_count:
+                dimensions_match = False
+                rotations_match = False
+                visual_pages_identical.append(False)
+                continue
+            source_page = source[index]
+            dimensions_match = dimensions_match and (
+                source_page.rect.width == output_page.rect.width
+                and source_page.rect.height == output_page.rect.height
+            )
+            rotations_match = rotations_match and (
+                source_page.rotation == output_page.rotation
+            )
+            source_pixmap = source_page.get_pixmap(
+                dpi=72,
+                colorspace=pymupdf.csRGB,
+                alpha=False,
+                annots=True,
+            )
+            output_pixmap = output_page.get_pixmap(
+                dpi=72,
+                colorspace=pymupdf.csRGB,
+                alpha=False,
+                annots=True,
+            )
+            visual_pages_identical.append(
+                source_pixmap.width == output_pixmap.width
+                and source_pixmap.height == output_pixmap.height
+                and source_pixmap.samples == output_pixmap.samples
+            )
+
+        page_order_preserved = (
+            page_count_matches
+            and dimensions_match
+            and rotations_match
+            and len(visual_pages_identical) == source_count
+            and all(visual_pages_identical)
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError(f"Unable to evaluate PDF artifacts: {exc}") from exc
+    finally:
+        if source is not None:
+            source.close()
+        if searchable is not None:
+            searchable.close()
+
+    verified_cer = None
+    provisional_cer = None
+    unicode_text_matches_ocr = None
+    if expected_ocr_texts is not None:
+        if len(expected_ocr_texts) != len(extracted_text_by_page):
+            raise ValueError(
+                "expected_ocr_texts must contain one entry per searchable PDF page."
+            )
+
+        def normalize_extracted(text: str) -> str:
+            return " ".join(text.replace("\u00a0", " ").split())
+
+        unicode_text_matches_ocr = [
+            normalize_extracted(expected) == normalize_extracted(extracted)
+            for expected, extracted in zip(
+                expected_ocr_texts, extracted_text_by_page
+            )
+        ]
+    if reference_texts is not None:
+        if len(reference_texts) != len(extracted_text_by_page):
+            raise ValueError(
+                "reference_texts must contain one entry per searchable PDF page."
+            )
+        metrics = [
+            compute_cer(reference, hypothesis)
+            for reference, hypothesis in zip(reference_texts, extracted_text_by_page)
+        ]
+        if reference_status == "verified":
+            verified_cer = metrics
+        else:
+            provisional_cer = metrics
+
+    return PdfArtifactEvaluation(
+        source_pdf_path=str(source_path),
+        searchable_pdf_path=str(searchable_path),
+        source_page_count=source_count,
+        searchable_page_count=searchable_count,
+        page_count_matches=page_count_matches,
+        page_dimensions_match=dimensions_match,
+        page_rotations_match=rotations_match,
+        visual_pages_identical=visual_pages_identical,
+        page_order_preserved=page_order_preserved,
+        extracted_text_by_page=extracted_text_by_page,
+        unicode_text_matches_ocr_by_page=unicode_text_matches_ocr,
+        reference_status=reference_status,
+        verified_by=verified_by if reference_status == "verified" else "",
+        verified_at=verified_at if reference_status == "verified" else "",
+        verified_cer_by_page=verified_cer,
+        provisional_cer_by_page=provisional_cer,
     )
 
 
@@ -586,9 +820,12 @@ def evaluate_configuration(
     total_duration = 0.0
     total_ref_cp = 0
     total_edits = 0
+    total_ref_words = 0
+    total_word_edits = 0
     total_norm_ref_cp = 0
     total_norm_edits = 0
     non_empty_cers: list[float] = []
+    non_empty_wers: list[float] = []
     empty_ref_count = 0
     failed_count = 0
     verified_count = 0
@@ -597,7 +834,10 @@ def evaluate_configuration(
     provisional_exact_matches = 0
     provisional_ref_cp = 0
     provisional_edits = 0
+    provisional_ref_words = 0
+    provisional_word_edits = 0
     provisional_non_empty_cers: list[float] = []
+    provisional_non_empty_wers: list[float] = []
     engine_scores: list[float] = []
 
     for idx, sample in enumerate(samples, start=1):
@@ -619,10 +859,13 @@ def evaluate_configuration(
             failed_count += 1
 
         computed_metrics = compute_cer(sample.reference_text, ocr_result.ocr_text)
+        computed_wer = compute_wer(sample.reference_text, ocr_result.ocr_text)
         if sample.reference_status == "verified":
             verified_count += 1
             metrics: Optional[CerMetrics] = computed_metrics
             provisional_metrics = None
+            wer: Optional[WerMetrics] = computed_wer
+            provisional_wer = None
             if computed_metrics.exact_match:
                 exact_matches += 1
             if computed_metrics.empty_reference:
@@ -632,6 +875,10 @@ def evaluate_configuration(
                 total_edits += computed_metrics.edit_distance
                 non_empty_cers.append(computed_metrics.cer)
 
+                if not computed_wer.empty_reference:
+                    total_ref_words += computed_wer.reference_word_count
+                    total_word_edits += computed_wer.edit_distance
+                    non_empty_wers.append(computed_wer.wer)
                 norm_ref = _collapse_whitespace(sample.reference_text)
                 norm_hyp = _collapse_whitespace(ocr_result.ocr_text)
                 if norm_ref:
@@ -643,12 +890,18 @@ def evaluate_configuration(
             draft_count += 1
             metrics = None
             provisional_metrics = computed_metrics
+            wer = None
+            provisional_wer = computed_wer
             if computed_metrics.exact_match:
                 provisional_exact_matches += 1
             if not computed_metrics.empty_reference:
                 provisional_ref_cp += computed_metrics.reference_length
                 provisional_edits += computed_metrics.edit_distance
                 provisional_non_empty_cers.append(computed_metrics.cer)
+            if not computed_wer.empty_reference:
+                provisional_ref_words += computed_wer.reference_word_count
+                provisional_word_edits += computed_wer.edit_distance
+                provisional_non_empty_wers.append(computed_wer.wer)
 
         structural_metrics = (
             compute_structural_metrics(
@@ -674,6 +927,8 @@ def evaluate_configuration(
                 error=ocr_result.error,
                 reference_status=sample.reference_status,
                 provisional_metrics=provisional_metrics,
+                wer=wer,
+                provisional_wer=provisional_wer,
                 structural_metrics=structural_metrics,
             )
         )
@@ -686,6 +941,16 @@ def evaluate_configuration(
     macro_cer = (
         round(sum(non_empty_cers) / float(non_empty_count), 6)
         if non_empty_count > 0
+        else None
+    )
+    micro_wer = (
+        round(total_word_edits / float(total_ref_words), 6)
+        if total_ref_words > 0
+        else None
+    )
+    macro_wer = (
+        round(sum(non_empty_wers) / float(len(non_empty_wers)), 6)
+        if non_empty_wers
         else None
     )
     micro_norm_cer = (
@@ -707,6 +972,20 @@ def evaluate_configuration(
             6,
         )
         if provisional_non_empty_cers
+        else None
+    )
+    provisional_micro_wer = (
+        round(provisional_word_edits / float(provisional_ref_words), 6)
+        if provisional_ref_words > 0
+        else None
+    )
+    provisional_macro_wer = (
+        round(
+            sum(provisional_non_empty_wers)
+            / float(len(provisional_non_empty_wers)),
+            6,
+        )
+        if provisional_non_empty_wers
         else None
     )
     provisional_exact_rate = (
@@ -743,9 +1022,13 @@ def evaluate_configuration(
         micro_cer=micro_cer,
         macro_cer=macro_cer,
         micro_normalized_whitespace_cer=micro_norm_cer,
+        micro_wer=micro_wer,
+        macro_wer=macro_wer,
         exact_match_rate=exact_rate,
         micro_provisional_cer=provisional_micro_cer,
         macro_provisional_cer=provisional_macro_cer,
+        micro_provisional_wer=provisional_micro_wer,
+        macro_provisional_wer=provisional_macro_wer,
         provisional_exact_match_rate=provisional_exact_rate,
         structural_metrics=_structural_summary(verified_structural),
         provisional_structural_metrics=_structural_summary(draft_structural),
@@ -753,6 +1036,8 @@ def evaluate_configuration(
         total_duration_seconds=round(total_duration, 4),
         total_reference_codepoints=total_ref_cp,
         total_edit_distance=total_edits,
+        total_reference_words=total_ref_words,
+        total_word_edit_distance=total_word_edits,
         sample_results=sample_results,
     )
     return summary, engine_version

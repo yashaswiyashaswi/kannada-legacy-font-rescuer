@@ -21,6 +21,7 @@ This protocol separates software smoke/regression checks from evidence of conver
 Report metric definitions, denominator, exclusions, document split, and backend/version for every run.
 
 - **Character Error Rate (CER):** `(substitutions + deletions + insertions) / reference code-point count`, using Levenshtein alignment. Include whitespace and punctuation. Compare exact Unicode code points without normalization by default; any alternate normalization analysis must be reported separately and must not overwrite exact results. Define empty-reference handling explicitly and report such cases separately.
+- **Word Error Rate (WER):** `(substitutions + deletions + insertions) / reference token count`, using Levenshtein alignment over `str.split()` whitespace-delimited tokens. Punctuation stays attached to its token; Unicode is not normalized. Empty references are reported separately and score 0 for an empty hypothesis or 1 for a non-empty hypothesis.
 - **Exact-match rate:** Percentage of eligible spans and documents whose output is code-point identical to the human-verified reference, including whitespace.
 - **Encoding-identification accuracy:** Correct identified layout divided by fixtures with verified layout labels. Report coverage/abstentions and unsupported layouts separately; do not score a font-name hint as ground truth.
 - **Conversion-failure rate:** Percentage of eligible spans for which the backend fails, reports an error, or returns an unsupported result. Report unknown-glyph and malformed-sequence diagnostics separately; a `clean` flag is not an accuracy measure.
@@ -36,6 +37,30 @@ Report metric definitions, denominator, exclusions, document split, and backend/
 - Keep structural labels in a separate `reference_structure` object. Label table presence, table row/column counts, cell text at its expected row and column, and reading order only where those facts are available from reviewed annotations.
 - Report table-detection accuracy, row-count correctness, column-count correctness, cell-association accuracy, and reading-order correctness separately from CER. Do not infer structural correctness from recognized text or engine confidence.
 - The OCR CLI treats `--reference` as draft unless `--reference-status verified` is explicitly supplied with both `--verified-by` and `--verified-at`. Manifest entries use the same explicit status fields.
+
+## Searchable PDF artifact checks
+
+Use `scripts/evaluate_ocr.py --pdf-source source.pdf --searchable-pdf output.pdf`
+to compare page count, dimensions, rotations, order, and rendered appearance.
+Rendered pages are compared pixel-for-pixel at 72 DPI. This checks preservation
+of the searchable output, not OCR correctness. Optional `--expected-ocr-json`
+provides one OCR-output string per page to check Unicode text-layer extraction
+after whitespace normalization. The converter also checks exact text search
+for extracted word boxes and warns when complex Kannada sequences do not match
+as whole-word searches; manually validate search, selection, and copy in the
+target PDF reader. Optional `--pdf-reference-json` provides one
+manually transcribed page string per page for CER; references are drafts unless
+explicitly marked verified with `--reference-status verified`, `--verified-by`,
+and `--verified-at`. Draft CER is provisional and never reported as verified.
+
+The separate reconstructed PDF is experimental: Chromium (Microsoft Edge or
+Chrome) renders the reflowed semantic HTML as text and vector table borders.
+Its page dimensions follow the source, but table geometry, line wrapping,
+spacing, and visual fidelity can differ. The renderer verifies extracted OCR
+tokens and reports exact-search misses; if OCR text is missing from extraction,
+the optional reconstructed output is withheld while the searchable PDF remains
+available. Kannada shaping and Unicode extraction must still be checked in the
+target PDF viewer; do not infer accuracy from visual appearance alone.
 
 ## Backend independence and interpretation
 

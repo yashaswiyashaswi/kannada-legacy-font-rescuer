@@ -26,6 +26,7 @@ from backend.app.ocr import (  # noqa: E402
     OcrRequest,
     TesseractOcrConfig,
     TesseractOcrEngine,
+    process_pdf,
 )
 
 
@@ -78,11 +79,18 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Demonstrate Kannada + English Tesseract OCR on a page image."
     )
-    parser.add_argument(
+    input_group = parser.add_mutually_exclusive_group()
+    input_group.add_argument(
         "--image",
         type=str,
         default=None,
         help="Path to a scanned page PNG/JPG/TIFF. Generates a sample image if omitted.",
+    )
+    input_group.add_argument(
+        "--pdf",
+        type=str,
+        default=None,
+        help="Path to a scanned PDF to OCR page by page.",
     )
     parser.add_argument("--document-id", type=str, default="demo-doc")
     parser.add_argument("--page-number", type=int, default=1)
@@ -138,12 +146,109 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Optional UTF-8 path for semantic layout HTML.",
     )
+    parser.add_argument(
+        "--dpi",
+        type=int,
+        default=300,
+        help="Render resolution for PDF input (default: 300 DPI).",
+    )
+    parser.add_argument(
+        "--font",
+        type=str,
+        default=None,
+        help="Path to a Kannada-capable Unicode font (default: Windows Nirmala).",
+    )
+    parser.add_argument(
+        "--output-searchable",
+        type=str,
+        default=None,
+        help="Searchable PDF output path (default: <input>_searchable.pdf).",
+    )
+    parser.add_argument(
+        "--output-reconstructed",
+        type=str,
+        default=None,
+        help="Experimental reconstructed PDF output path (default: <input>_reconstructed.pdf).",
+    )
+    parser.add_argument(
+        "--skip-reconstructed",
+        action="store_true",
+        help="Generate only the searchable PDF and skip the experimental reconstruction.",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     _configure_utf8_stdout()
     args = _parse_args()
+
+    if args.pdf:
+        if args.region or args.output_json or args.output_html:
+            raise SystemExit(
+                "PDF mode does not accept image regions or the image JSON/HTML "
+                "output flags."
+            )
+        if args.skip_reconstructed and args.output_reconstructed:
+            raise SystemExit(
+                "--skip-reconstructed cannot be combined with --output-reconstructed."
+            )
+        pdf_path = Path(args.pdf)
+        searchable_path = (
+            Path(args.output_searchable)
+            if args.output_searchable
+            else pdf_path.with_name(f"{pdf_path.stem}_searchable.pdf")
+        )
+        config = TesseractOcrConfig(
+            tesseract_cmd=args.tesseract_cmd,
+            compare_preprocessing=args.compare_preprocessing,
+        )
+        config.preprocessing.enabled = bool(args.preprocess and not args.no_preprocess)
+        reconstructed_path = (
+            None
+            if args.skip_reconstructed
+            else (
+                Path(args.output_reconstructed)
+                if args.output_reconstructed
+                else pdf_path.with_name(f"{pdf_path.stem}_reconstructed.pdf")
+            )
+        )
+        result = process_pdf(
+            pdf_path,
+            output_searchable_path=searchable_path,
+            output_reconstructed_path=reconstructed_path,
+            dpi=args.dpi,
+            document_id=args.document_id,
+            languages=["kan", "eng"],
+            config=config,
+            font_path=args.font,
+        )
+        if args.output:
+            text_path = Path(args.output)
+            text_path.parent.mkdir(parents=True, exist_ok=True)
+            text_path.write_text(
+                "\n\n".join(
+                    page.ocr_result.ocr_text for page in result.page_results
+                ),
+                encoding="utf-8",
+            )
+            print(f"Saved extracted Unicode text (UTF-8) to: {text_path}")
+
+        print(f"Searchable PDF: {result.searchable_pdf_path}")
+        if result.reconstructed_pdf_path:
+            print(f"Reconstructed PDF (experimental): {result.reconstructed_pdf_path}")
+        print(f"Processed pages: {len(result.page_results)} at {result.dpi} DPI")
+        for page_result in result.page_results:
+            ocr_result = page_result.ocr_result
+            print(
+                f"Page {page_result.page_number}: "
+                f"{page_result.searchable_word_count} searchable words; "
+                f"raw OCR score {ocr_result.mean_engine_score:.4f}"
+            )
+            if ocr_result.ocr_failed:
+                print(f"  OCR failed: {ocr_result.error}")
+        for warning in result.warnings:
+            print(f"Warning: {warning}")
+        return int(any(page.ocr_result.ocr_failed for page in result.page_results))
 
     temp_dir_ctx = None
     try:

@@ -31,6 +31,13 @@ class DetectedCell:
     words: list[OcrWord] = field(default_factory=list)
     text: str = ""
     engine_score: float = 0.0
+    ocr_confidence: float = 0.0
+    assignment_confidence: float = 0.0
+    assignment_uncertain: bool = True
+    reading_order: int = 0
+    recognition_source: str = "none"
+    warnings: list[str] = field(default_factory=list)
+    ocr_candidates: list[dict[str, Any]] = field(default_factory=list)
     word_count: int = 0
     is_empty: bool = True
     uncertain: bool = False
@@ -224,7 +231,7 @@ def _hit_intervals(flags: Sequence[bool], min_length: int, max_gap: int = 3) -> 
 def _merge_rule_segments(
     segments: Sequence[tuple[int, int, int]],
     *,
-    position_tolerance: int = 4,
+    position_tolerance: int = 8,
     interval_gap: int = 6,
 ) -> list[tuple[int, int, int]]:
     """Merge thick-rule pixels while keeping spatially separate rules distinct."""
@@ -261,7 +268,7 @@ def _detect_rule_segments(
         return [], []
     pixels = gray.tobytes()
     horizontal_min = max(36, int(width * 0.16))
-    vertical_min = max(30, int(height * 0.10))
+    vertical_min = max(30, int(height * 0.04))
 
     horizontal: list[tuple[int, int, int]] = []
     for y in range(2, height - 2):
@@ -343,8 +350,14 @@ def _bordered_grid_candidates(
 
     candidates: list[tuple[list[int], list[int], list[OcrWord], list[str]]] = []
     for component in components.values():
-        y_bounds = sorted({position for kind, position, _, _ in component if kind == "h"})
-        x_bounds = sorted({position for kind, position, _, _ in component if kind == "v"})
+        y_bounds = _cluster_positions(
+            [position for kind, position, _, _ in component if kind == "h"],
+            tolerance=8,
+        )
+        x_bounds = _cluster_positions(
+            [position for kind, position, _, _ in component if kind == "v"],
+            tolerance=8,
+        )
         if len(y_bounds) < 3 or len(x_bounds) < 3:
             continue
 
@@ -672,6 +685,11 @@ def _build_table_from_grid(
                     words=cell_words,
                     text=cell_text,
                     engine_score=mean_conf,
+                    ocr_confidence=mean_conf,
+                    assignment_confidence=1.0,
+                    assignment_uncertain=False,
+                    reading_order=r_idx * (len(x_bounds) - 1) + c_idx,
+                    recognition_source="page" if cell_words else "none",
                     word_count=len(cell_words),
                     is_empty=not bool(cell_words),
                 )
@@ -706,6 +724,12 @@ def _build_table_from_grid(
     reasons = list(extra_uncertainty) + _assess_grid_uncertainty(
         x_bounds, y_bounds, table_words
     )
+    assignment_confidence = 0.5 if reasons else 1.0
+    for row in rows:
+        for cell in row.cells:
+            cell.assignment_confidence = assignment_confidence
+            cell.assignment_uncertain = bool(reasons)
+            cell.uncertain = bool(reasons)
     table = DetectedTable(
         table_index=table_index,
         bbox=[tx0, ty0, tx1, ty1],
@@ -1096,6 +1120,11 @@ def layout_to_dict(
     confidence: dict[str, Any],
 ) -> dict[str, Any]:
     """Serialize page layout, word geometry, confidence, and reading order."""
+    tables = []
+    for table in analysis.tables:
+        table_data = asdict(table)
+        table_data["table_id"] = f"{document_id}:{page_number}:{table.table_index}"
+        tables.append(table_data)
     return {
         "schema_version": 1,
         "document_id": document_id,
@@ -1104,13 +1133,17 @@ def layout_to_dict(
         "layout_type": analysis.layout_type,
         "ocr_text": ocr_text,
         "text_blocks": [asdict(block) for block in analysis.text_blocks],
-        "tables": [asdict(table) for table in analysis.tables],
+        "tables": tables,
         "reading_order": [asdict(block) for block in analysis.blocks],
         "warnings": list(analysis.warnings),
         "metadata": {
             "engine_name": engine_name,
             "engine_version": engine_version,
             "confidence": confidence,
+            "confidence_semantics": (
+                "Tesseract OCR confidence is an uncalibrated recognition signal; "
+                "cell assignment confidence is a separate geometry heuristic."
+            ),
         },
     }
 
