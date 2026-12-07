@@ -106,5 +106,5 @@ This CE sequence is finer-grained than the project milestones above; completing 
 | CE-08 | Unified Conversion Engine | Span and ordered-span interfaces implemented and deterministically verified. Page integration still requires team approval. |
 | CE-08.6 | Git checkpoint | Complete at `cdf3969ef492e999d4317c79226fbe9a6ff631df` |
 | CE-09 | Robustness, testing and benchmarking | Software verified. Independent accuracy and calibration await reviewed evidence. |
-| CE-09.8 | Git checkpoint | Current operation on `feature/conversion-engine` |
-| CE-10 | Team integration | Not started; contract approval and collaborator acceptance remain unverified |
+| CE-09.8 | Git checkpoint | Complete at `3cc60ae58f4dadadd83ae4e1bc643ead77c2379c` |
+| CE-10 | Conversion Engine handover | Reference integration implemented and verified. Git checkpoint authorization and teammate adoption pending. |

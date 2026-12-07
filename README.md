@@ -7,7 +7,7 @@ An intelligent Kannada document recovery system that converts legacy-encoded, co
 
 > **Current Phase:** Milestone 2 — Phase 5 (Legacy Conversion) on `feature/conversion-engine`.
 >
-> CE-08 is checkpointed at `cdf3969ef492e999d4317c79226fbe9a6ff631df`. CE-09 hardens the conversion contracts and provides a reproducible benchmark for software behavior and separate independent evaluation. CE-09.8 is the current checkpoint operation. CE-10 remains unstarted. Scoring weights, scores, and selection thresholds remain provisional and uncalibrated. Independent accuracy evaluation and page-level orchestration remain pending. Kannadi CLI v0.2.0 remains blocked locally by Windows Application Control, and ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review.
+> CE-09 is checkpointed at `3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`. CE-10 completes the assigned Conversion Engine implementation and adds a tested, provisional classification handoff. The CE-10 Git checkpoint and teammate adoption remain pending. Scoring and selection thresholds are uncalibrated. Independent linguistic evaluation and full page recovery remain open. Windows Application Control blocks native Kannadi v0.2.0, and optional ASCII2Unicode requires GPL-3.0-or-later deployment review.
 
 ---
 
@@ -29,7 +29,7 @@ The text-span components under the Legacy Conversion Engine are implemented. The
 2. **Backend API & Orchestration (proposed: FastAPI)** — REST API endpoints and recovery workflow orchestration.
 3. **PDF Inspection Engine (proposed: PyMuPDF)** — Extraction of text spans, font metadata, images, bounding boxes, and document metadata.
 4. **Page Classification Engine** — Categorizes pages as clean Unicode, legacy-encoded, corrupted Unicode, scanned, mixed, or uncertain.
-5. **Legacy Conversion Engine (assigned scope)** — The public `ConversionEngine` composes encoding-evidence detection, bounded candidate generation, and deterministic scoring and selection for single and ordered spans. External validation, OCR routing, and page assembly remain downstream. See [the conversion engine specification](docs/CONVERSION_ENGINE.md).
+5. **Legacy Conversion Engine (assigned scope)** — `ConversionEngine` detects encoding evidence and generates, scores, and selects span candidates. The provisional `handoff_page()` bridge gates conversion on caller classifications and returns original spans, candidate provenance, and downstream advisories. [Conversion Engine handover](docs/CONVERSION_ENGINE.md#29-ce-10-provisional-classification-handoff)
 6. **Kannada Structural Validation Engine** — Validates Unicode Kannada script structure, syllable formation, and character sequences.
 7. **OCR Fallback Engine (proposed: Tesseract Kannada & benchmarked alternatives)** — Fallback text recognition for scanned, mixed, or failed-conversion pages.
 8. **Vision-Language Verification Engine** — Compares original rendered page images against recovered text to detect discrepancies.
@@ -39,6 +39,17 @@ The text-span components under the Legacy Conversion Engine are implemented. The
 12. **Storage** — Persists original documents, recovered artifacts, processing metadata, and vector indexes.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, Mermaid diagrams, and preliminary module integration contract proposals.
+
+## Run the conversion handoff example
+
+From the repository root, use the existing Python 3.13 project environment. The example and deterministic tests use the standard library and synthetic adapters.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts\demo_conversion_handoff.py
+.\.venv\Scripts\python.exe -B -m unittest backend.tests.test_classification_handoff
+```
+
+If the example fails to import the project, confirm the working directory and interpreter. For real adapter setup, check readiness and the explicit allowlist first. A selected result is provisional and needs downstream validation or review. [Setup and troubleshooting](docs/CONVERSION_ENGINE.md#setup-and-troubleshooting)
 
 ---
 

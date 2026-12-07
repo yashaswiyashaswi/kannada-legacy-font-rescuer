@@ -190,3 +190,22 @@ The runner emits one JSON report to stdout. It records source revision and worki
 Team review template: **fixture ID and document group** · **split** · **source and pinned revision/page/span** · **rights clearance** · **raw bytes and font/encoding evidence** · **transcriber, date and independent reference** · **second reviewer and date** · **uncertainties and adjudication** · **approved use and eligibility**. Record unavailable information as pending.
 
 For calibration, use independently reviewed development cases to investigate errors and a separate calibration set to sweep the scoring weights, minimum score and ambiguity margin deterministically. Record each configuration, candidate generation failures, accepted error rate, correct recovery coverage, abstention and manual-review load. Select against a pre-agreed incorrect-acceptance limit, then compare coverage and review load within that limit. Evaluate once against the held-out documents and report by layout with uncertainty. Without eligible evidence, keep the current defaults and `score_is_calibrated=False`. No calibration was performed in CE-09.
+
+## CE-10 handoff verification
+
+Run from the repository root with the existing virtual environment.
+
+```powershell
+$env:KLE_INTEGRATION_TESTS = '0'
+$env:ASCII2UNICODE_INTEGRATION_TESTS = '0'
+.\.venv\Scripts\python.exe -B -m unittest backend.tests.test_classification_handoff
+.\.venv\Scripts\python.exe -B -m unittest discover -s backend/tests
+.\.venv\Scripts\python.exe -B scripts\validate_conversion_fixtures.py
+.\.venv\Scripts\python.exe -B scripts\benchmark_conversion_engine.py --mode development
+.\.venv\Scripts\python.exe -B scripts\benchmark_conversion_engine.py --mode independent
+.\.venv\Scripts\python.exe -B scripts\demo_conversion_handoff.py
+```
+
+The CE-09 baseline reproduced 219 tests with 210 passes and 9 expected skips. CE-10 passed all 9 focused tests. Full discovery ran 228 tests with 219 passes, 9 expected integration skips, and zero failures or errors. Fixture validation accepted all 22 unchanged records. The synthetic reference script emitted eight scenarios covering preservation, selection, mixed spans, missing and uncertain classifications, scanned content, invalid input and adapter failure.
+
+The development benchmark stayed at 16 fixtures, 20 spans, 19/20 routing, 13/13 exact preservation, 4/20 candidate coverage, 5 abstentions, 6 manual-review cases, and 5 OCR recommendations. It still drives the span engine directly, so the missing-metadata baseline mismatch remains visible. Separate CE-10 tests verify that the bridge reviews that input when classification is absent or uncertain. Independent mode again reported accuracy unavailable with zero eligible records. No real backend or approval-gated fixture ran, and the benchmark establishes no calibration or linguistic accuracy claim.

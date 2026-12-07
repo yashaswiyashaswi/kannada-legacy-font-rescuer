@@ -1,6 +1,6 @@
 # Development Task Tracker
 
-The previous Git checkpoint was CE-08.6 (`cdf3969ef492e999d4317c79226fbe9a6ff631df`). CE-09 robustness, benchmark verification, and review protocols are complete for the CE-09.8 checkpoint operation. CE-10 remains unstarted. Independent linguistic evaluation still requires human-verified ground truth.
+The previous Git checkpoint was CE-09.8 (`3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`). CE-10 completes the assigned Conversion Engine implementation and verified reference handoff. The Git checkpoint and teammate adoption remain pending. Independent linguistic evaluation still requires human-verified ground truth.
 
 ---
 
@@ -62,8 +62,8 @@ The previous Git checkpoint was CE-08.6 (`cdf3969ef492e999d4317c79226fbe9a6ff631
 | CE-08.6 | Git checkpoint | Complete | `cdf3969ef492e999d4317c79226fbe9a6ff631df` |
 | CE-09.1–CE-09.4 | Robustness audit and corrections | Verified | Descriptor, retained-error, skip, diagnostic, and routing regressions covered. |
 | CE-09.5–CE-09.7 | Benchmark, evidence protocols, and verification | Complete | Development benchmark executed. Independent metrics unavailable with zero eligible records. See `docs/EVALUATION_PROTOCOL.md`. |
-| CE-09.8 | Documentation and Git checkpoint | Current operation | Authorized for `origin/feature/conversion-engine`. |
-| CE-10 | Team integration | Not Started | Contract approval and collaborator participation remain unverified |
+| CE-09.8 | Documentation and Git checkpoint | Complete | `3cc60ae58f4dadadd83ae4e1bc643ead77c2379c` |
+| CE-10 | Conversion Engine handover | Reference implementation verified | Provisional classification bridge, downstream advisories, synthetic examples, and regression coverage. Git checkpoint authorization and shared contract approval remain pending. |
 
 ---
 

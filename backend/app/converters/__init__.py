@@ -35,6 +35,15 @@ from .conversion_engine import (
     OrderedSpanResult,
     SpanConversionRequest,
 )
+from .classification_handoff import (
+    ClassifiedPage,
+    ClassifiedSpan,
+    HandoffRoute,
+    PageHandoff,
+    SpanHandoff,
+    ValidationStatus,
+    handoff_page,
+)
 from .encoding_detector import EncodingDetector
 from .font_registry import FontRegistry
 
@@ -48,6 +57,8 @@ __all__ = (
     "CandidateScore",
     "CandidateScorer",
     "CandidateSelector",
+    "ClassifiedPage",
+    "ClassifiedSpan",
     "ConversionEngine",
     "DEFAULT_MAX_ATTEMPTS_PER_SPAN",
     "DiagnosticChannelState",
@@ -58,14 +69,19 @@ __all__ = (
     "GenerationDisposition",
     "GenerationWarning",
     "HARD_MAX_ATTEMPTS_PER_SPAN",
+    "HandoffRoute",
     "MetricBreakdown",
     "OrderedSpanInput",
     "OrderedSpanResult",
+    "PageHandoff",
     "ScoringConfig",
     "SelectionConfig",
     "SelectionOutcome",
     "SelectionResult",
     "SkippedAttempt",
     "SpanConversionRequest",
+    "SpanHandoff",
     "SpanScoringResult",
+    "ValidationStatus",
+    "handoff_page",
 )

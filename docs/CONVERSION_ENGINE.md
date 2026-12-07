@@ -1,6 +1,6 @@
 # Conversion Engine Specification — Kannada Legacy-Font Rescuer
 
-> **Status Notice:** CE-08.6 is checkpointed at `cdf3969ef492e999d4317c79226fbe9a6ff631df`. CE-09 robustness corrections, deterministic benchmarking, and review procedures are implemented for the CE-09.8 checkpoint. CE-10 remains unstarted. Page-level contracts await team sign-off. Kannadi v0.2.0 remains blocked locally by Windows Application Control. ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review. Independent ground truth and Baraha-origin verification remain open.
+> **Status Notice:** CE-09 is checkpointed at `3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`. CE-10 implements and verifies the provisional classification handoff. Its Git checkpoint and team adoption are pending. Kannadi v0.2.0 remains blocked locally by Windows Application Control. ASCII2Unicode requires explicit enablement and GPL-3.0-or-later deployment review. Independent ground truth and Baraha-origin verification remain open.
 
 ---
 
@@ -213,7 +213,7 @@ The audit covered adapter schemas and lifecycle, font registry and detector, gen
 | ASCII2Unicode output and diagnostics (external backend and distribution limits) | The subprocess wrapper removes one terminal line ending under its policy. The origin of the line ending cannot be inferred from stdout. Backend diagnostic channels are unavailable. | **Mitigated.** The observation warning now identifies stdout and the adapter policy. Optional enablement and subprocess isolation remain in place. | Team or legal review of GPL-3.0-or-later deployment and distribution is pending. Subprocess isolation does not settle licensing. |
 | Native Kannadi execution (environment restriction) | Windows Application Control blocked the native CLI. No new binary or toolchain was downloaded or executed. | **Blocked by environment.** The verified KLE reference remains the supported primary path. | Environment owner can arrange an authorized execution environment or approved binary and rerun verification. Native deployment claims remain blocked. |
 | Ground truth, separate Baraha origin, and calibration (independent evaluation requirement) | The fixture validator reports six pending human reviews and zero independent accuracy-eligible records. Benchmark eligibility excludes synthetic, gated, and mapping-derived references. | **Deferred pending independent evidence.** The runner reports unavailable accuracy and preserves provisional, uncalibrated defaults. | Kannada reviewers, data owners, and evaluation maintainers must establish reviewed and rights-cleared references, verify Baraha separately, and calibrate against an independent split. |
-| Preliminary page-level contracts (team integration decision) | The implemented facade returns span results. It carries no approved page assembly or OCR policy. | **Pending team approval.** CE-08 remains the supported span boundary. | CE-10 owners must agree on context, eligibility, geometry, assembly, and advisory handoff before page integration. |
+| Preliminary page-level contracts (team integration decision) | The CE-10 bridge wraps the span interface with optional page context and advisory handoffs. Final routing and page assembly remain caller-owned. | **Pending team approval.** The checked reference interface lives in `backend.app.converters`. | Teammate owners must agree on geometry, classifier mappings, validation and OCR semantics, and final assembly before adopting shared contracts. |
 
 **Compatibility.** The `Converter` protocol still specifies a frozen set of canonical encodings. Registration accepts a set or frozen set of actual `CanonicalEncoding` values and snapshots them. Strings, lists, and non-canonical members are rejected rather than treated as capabilities. Use a new registration if an adapter's identity, version, revision, or capability set legitimately changes. A retained failure response and its attempt must carry equal error values. These checks leave valid initialized adapters and the facade signatures unchanged.
 
@@ -229,6 +229,49 @@ The audit covered adapter schemas and lifecycle, font registry and detector, gen
 Licensing evidence is recorded in [Converter Research](CONVERTER_RESEARCH.md). The register records evidence and review status rather than legal clearance.
 
 See [CE-08 deterministic verification](EVALUATION_PROTOCOL.md#ce-08-deterministic-verification) for executed checks and counts.
+
+## 2.9 CE-10 Provisional Classification Handoff
+
+Import `ClassifiedPage`, `ClassifiedSpan`, `PageHandoff`, `SpanHandoff`, `HandoffRoute`, `ValidationStatus`, and `handoff_page` from `backend.app.converters`. These reference contracts belong to this module and await teammate adoption.
+
+```python
+from backend.app.converters import (
+    ClassifiedPage, ClassifiedSpan, ConversionEngine, OrderedSpanInput,
+    SpanConversionRequest, handoff_page,
+)
+
+source = SpanConversionRequest(" ಕನ್ನಡ\r\n")
+span = ClassifiedSpan(OrderedSpanInput("s1", source, (0, 10, 100, 25)), "clean_unicode")
+page = ClassifiedPage((span,), "clean_unicode", document_id="demo", page_number=1)
+result = handoff_page(ConversionEngine(), page)
+assert result.spans[0].original_text == source.raw_text
+```
+
+### Inputs and routing
+
+- `ClassifiedPage(spans, page_class=None, document_id=None, page_number=None, classification_metadata=None)` contains a tuple of unique, caller-ordered span IDs and optional document context. `page_number` is positive and 1-based when supplied. An empty scanned page can recommend OCR without a synthetic text span.
+- `ClassifiedSpan(span, span_class=None, routing_recommendation=None, classification_metadata=None)` wraps the existing `OrderedSpanInput` with the caller's `SpanConversionRequest`. Keep borrowed metadata stable while running. The bridge retains metadata and source objects by identity. Opaque classification metadata is retained for audit. Route decisions use the explicit fields and the CE-09 detection rules.
+- Page labels are `clean_unicode`, `legacy_encoded`, `mixed`, `corrupted_unicode`, `scanned`, and `uncertain`. Span labels are the same except that `non_kannada` replaces `mixed`. Known recommendations are `preserve_and_validate`, `convert`, `validate_or_ocr`, `ocr_fallback`, and `manual_review`. Missing or malformed labels hold the span for review. Explicit OCR and manual-review recommendations veto conversion. A replacement character in the source triggers an OCR advisory when a prior veto has not routed the span. Clean, non-Kannada, corrupted, scanned, and uncertain text never receives a legacy conversion call through the bridge.
+- Legacy dispatch requires a `legacy_encoded` span on a `legacy_encoded` or `mixed` page with compatible routing. An explicit positive `has_tounicode` font flag holds a legacy span for review. CE-09 still evaluates raw font evidence, span-local hints, strict CP1252 compatibility, availability, and eligibility. A delegated span whose engine outcome is `PRESERVED_INPUT` adds a `legacy_layout_not_established` review reason. A non-Kannada classification can preserve legitimate accented text with only generic unknown-font or CP1252 uncertainty. Conflicting legacy evidence remains a review condition. Nothing inherits page-global hints.
+- Only the legacy subset enters `ConversionEngine.convert_spans()`. The engine still preflights converter options and enforces its empty default allowlist, caller-owned explicit initialization, READY state, descriptor checks, per-span budgets, and selection gates. Invalid raw text produces an explicit invalid-input route and retains the unmodified request. Invalid public containers can raise `TypeError` or `ValueError` before dispatch. Unexpected exceptions propagate under the existing non-transactional batch contract.
+
+### Downstream contract
+
+| Consumer | Use of the handoff |
+|---|---|
+| Validation | `SpanHandoff.provisional_text` is the selected candidate, if any. A missing `validation_status` means no outcome was supplied. External callers may report `PASSED`, `FAILED`, or `UNAVAILABLE` via `with_validation()` on a selected candidate only. Failure and unavailability add manual review. Passing keeps the same provisional text and preserves existing review flags. Preserved text with Kannada evidence receives a validation advisory without a conversion candidate. |
+| OCR | Read `span.advisory.ocr_recommended` and `page.ocr_recommended` with the original page and span metadata. These flags request downstream consideration. OCR execution and its results belong to a separate authorized component. |
+| Review | Inspect `span.advisory.reasons`, the original classification, read-only detection evidence where applicable, and the complete `SelectionResult` when delegated. The result retains converter attempts, alternatives, ineligible candidates, warnings and tri-state diagnostics. |
+| Reconstruction | Consume `PageHandoff.spans` in caller order. Each `SpanHandoff.source` retains the unchanged input ID, bounding box, raw request and metadata. Use `original_text` for unresolved valid text and handle invalid inputs explicitly. Coordinate interpretation, final acceptance, separators, page assembly and PDF reconstruction remain downstream. |
+
+### Setup and troubleshooting
+
+Use the existing Python 3.13 virtual environment from the repository root. Run `scripts/demo_conversion_handoff.py` through that interpreter to see eight synthetic cases, including selection and failure. The demo initializes and allowlists its own fake adapter, writes JSON lines to stdout, and requires no converter bundles. [Verification commands](EVALUATION_PROTOCOL.md#ce-10-handoff-verification)
+
+- For a missing candidate, inspect the bridge reason and then the nested detection and skip records. Confirm the caller supplied compatible page and span classes, a recognized layout hint or font, and an explicitly allowlisted READY adapter.
+- For conflicted or malformed evidence, preserve the source and seek corroboration. Adding an encoding hint to force selection can introduce an incorrect conversion.
+- If an external check is missing, retain the pending state. Coordinate review, OCR handoff, and acceptance with the orchestrator. The span interface supplies candidate text and provenance without granting approval.
+- Keep KLE and its limitations distinct from native Kannadi, keep optional ASCII2Unicode external and subject to licensing review, and retain raw text even when an adapter normalizes or omits output. Independent Kannada references and separate Baraha-origin evidence are required before calibration or linguistic claims. [Limitations and licensing register](#limitations-register-and-ce-09-audit)
 
 ## 3. Proposed Internal Pipeline
 

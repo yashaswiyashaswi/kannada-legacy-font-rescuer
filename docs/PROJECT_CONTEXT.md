@@ -10,8 +10,8 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Shared Integration Branch:** `develop` (created and pushed to `origin/develop`; `main` holds the initial commit).
 - **Current Working Branch:** `feature/conversion-engine` (created from the shared foundation).
 - **Project Phase:** **Milestone 2 — Phase 5 (Legacy Conversion)** with the CE-08 single-span and ordered-span facade implemented.
-- **Previous Git checkpoint:** CE-08.6 committed the unified span facade on `feature/conversion-engine` (`cdf3969ef492e999d4317c79226fbe9a6ff631df`).
-- **Current Conversion Engine Task:** CE-09 hardens adapter and result contracts and establishes reproducible behavior and independent evaluation modes. CE-09.8 is the current Git checkpoint operation.
+- **Previous Git checkpoint:** CE-09 committed descriptor and result hardening plus reproducible evaluation on `feature/conversion-engine` (`3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`).
+- **Current Conversion Engine Task:** CE-10 implements the provisional classification and downstream handoff. The final Git checkpoint awaits explicit authorization.
 - **Foundation Commit:** `3c450d4f8ad3104be4cd7b1f370061b72a135399`.
 - **Primary Coding Agent:** Codex leads development on `feature/conversion-engine` following earlier handoffs from GitHub Copilot and Antigravity.
 - **Completed So Far:**
@@ -38,7 +38,7 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **CE-07.5B checkpoint:** The selector rejects a top group without positive applicable weight, requires all selected-group informational warnings, deduplicates rendered warning references per candidate and code, and validates the original ineligible candidate identity sequence. The combined focused run passed 29 tests. Full deterministic discovery ran 189 tests with 180 passes and 9 opt-in skips. See the [evaluation protocol](EVALUATION_PROTOCOL.md#ce-075b5-deterministic-verification).
 - **CE-08 interface and verification.** `ConversionEngine` returns the existing selection result for single spans and preserves caller order and metadata boundaries in batches. Batch option preflight uses the generator's public validator. The focused engine and validator run passed 15 tests, and full discovery passed 195 of 204 tests with 9 expected integration skips. [API, ownership, and limits](CONVERSION_ENGINE.md#28-ce-08-unified-span-conversion)
 - **CE-09 checkpoint:** Descriptor drift, retained-result consistency, malformed hints, incidental font exclusions, and diagnostic semantics are covered by deterministic regressions. The benchmark separates development behavior from independent accuracy. [Benchmark and eligibility](EVALUATION_PROTOCOL.md#ce-09-benchmark-and-evidence-rules)
-- **Next task after the checkpoint:** CE-10 team integration requires separate authorization. Page-level contract approval, GPL-3.0-or-later deployment review, Baraha-origin verification, and independent ground truth remain open. Windows Application Control blocks native Kannadi CLI integration locally.
+- **CE-10 contribution:** Teammates can call `handoff_page()` with classified ordered spans and receive exact source metadata, engine provenance, provisional candidates, and validation, OCR, or review advisories. The assigned contribution is implemented. Classifier mapping, validation and OCR integration, geometry, final assembly, GPL deployment review, separate Baraha-origin verification, and independent ground truth remain open. [Handover](CONVERSION_ENGINE.md#29-ce-10-provisional-classification-handoff)
 - **Pending Verification / Approval:**
   - Team approval of the preliminary module contracts.
   - Collaborator invitation acceptance.
@@ -59,11 +59,11 @@ Use this document to orient quickly in a fresh conversation without re-discoveri
 - **Assigned Module:** **Conversion Engine** (`backend/app/converters/`).
 - **Current Working Branch:** `feature/conversion-engine`.
 - **Immediate Next Step:**
-  1. Finalize CE-09.8 on `feature/conversion-engine` under the checkpoint authorization.
+  1. Review the CE-10 worktree and obtain separate authorization for the final Git checkpoint.
   2. Keep the Open Kannada Python reference distinct from Kannadi CLI provenance and do not claim independent accuracy from converter agreement.
   3. Independent evaluation readiness remains open; no human-verified fixture or independent accuracy-eligible case exists.
 - **Later Conversion Engine Steps:**
-  1. Review the unified span engine's boundaries with teammates under CE-10 when separately authorized.
+  1. Have classifier and orchestrator owners review and adopt the provisional ordered-span contract.
   2. Review and finalize preliminary module integration contracts in [docs/ARCHITECTURE.md](ARCHITECTURE.md) and [docs/CONVERSION_ENGINE.md](CONVERSION_ENGINE.md) with teammates.
   3. Coordinate with Phase 1 (Dataset Collection) so redistributable test fixtures (`data/samples/`) and verified ground truth (`data/ground_truth/`) or local private test PDFs (`data/private/`) are available to evaluate and calibrate thresholds.
 

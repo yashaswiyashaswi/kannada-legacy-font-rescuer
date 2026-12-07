@@ -132,7 +132,13 @@ This log records architectural decisions, environmental constraints, repository 
 
 - **Decision.** Keep adapter routing anchored to a validated registration snapshot and use structured skips or failures when runtime descriptors disagree. Benchmark software behavior using fake adapters and treat independent predictions as a separate measurement against explicitly eligible references.
 - **Rationale.** Registration evidence can become stale before or during a call, and synthetic or correlated outputs cannot establish linguistic accuracy. The benchmark reports missing evidence and zero denominators explicitly.
-- **Status.** Implementation and verification are ready for the CE-09.8 checkpoint. Independent Kannada ground truth, calibration, deployment review, and team contract approval remain outstanding. [Evaluation protocol](EVALUATION_PROTOCOL.md#ce-09-benchmark-and-evidence-rules)
+- **Status.** CE-09 is checkpointed at `3cc60ae58f4dadadd83ae4e1bc643ead77c2379c`. Independent Kannada ground truth, calibration, deployment review, and team contract approval remain outstanding. [Evaluation protocol](EVALUATION_PROTOCOL.md#ce-09-benchmark-and-evidence-rules)
+
+## Decision 19 — Classification Gates and Downstream Advisories (CE-10)
+
+- **Decision.** Keep the provisional handoff inside the Conversion Engine package. Accept caller-supplied page and span classifications and dispatch only eligible legacy spans to the existing ordered API. Retain the original envelopes and the actual CE-09 selection records.
+- **Rationale.** Page classification alone cannot authorize whole-page conversion. The explicit legacy route, contradictory-evidence holds, and unchanged engine gates prevent speculative conversion. Validation outcomes are reported separately and candidates remain provisional. The bridge provides OCR advisories and source metadata to the caller for final routing and assembly.
+- **Status.** The reference interface has deterministic coverage. The Git checkpoint and teammate adoption remain pending. [Public interface and ownership](CONVERSION_ENGINE.md#29-ce-10-provisional-classification-handoff)
 
 ---
 

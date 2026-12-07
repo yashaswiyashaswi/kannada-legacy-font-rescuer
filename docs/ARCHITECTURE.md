@@ -1,6 +1,6 @@
 # System Architecture — Kannada Legacy-Font Rescuer
 
-> **Status Notice:** This document describes the **proposed** system architecture, planned module boundaries, and **preliminary page-level integration contract proposals**. The adapter-level converter Protocol, schemas, and pinned Open Kannada KLE reference adapter are implemented; the page-level engine, routing, scoring, and other application modules remain unimplemented.
+> **Status Notice:** The Conversion Engine implements its adapter contracts, span scoring and selection, and the CE-10 provisional classification handoff. The shared page contracts below still await teammate approval. Recovery orchestration, OCR execution, and final page assembly are outside the implemented Conversion Engine.
 
 ---
 
@@ -112,7 +112,7 @@ backend/
 ## 5. Preliminary Module Integration Contracts (Proposed — Requires Team Agreement)
 
 > [!IMPORTANT]
-> The input/output contracts below are **preliminary documentation proposals** drafted during Phase 0 to align module boundaries across teammates. They are **not final**, **must be reviewed and agreed upon by the team** before implementing concrete schemas in `backend/app/schemas/`, and no concrete schemas are implemented yet.
+> The input/output contracts below are preliminary team proposals. Shared schemas in `backend/app/schemas/` still require team agreement. The implemented CE-10 reference types live in `backend.app.converters`. They accept caller-supplied classifications and return ordered span results and advisory flags. [CE-10 bridge contract](CONVERSION_ENGINE.md#29-ce-10-provisional-classification-handoff)
 
 ### Multi-Font / Multi-Encoding Page Design Principle
 
